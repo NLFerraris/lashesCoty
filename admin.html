@@ -188,16 +188,16 @@
         <!-- PESTAÑA 4: HORARIOS, BLOQUEOS Y CONFIGURACIÓN -->
         <section id="tab-horarios" class="tab-panel card">
             <h2>Logo del Estudio</h2>
-            <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.2rem;">
-                <img id="admin-logo-preview" src="logo.png" onerror="this.src='https://placehold.co/100x100/d6dbc4/111111?text=Logo'" alt="Preview Logo" style="width:72px; height:72px; border-radius:50%; object-fit:cover; border:2px solid var(--border);">
-                <div style="flex:1;">
+            <div style="display:flex; align-items:center; gap:0.85rem; margin-bottom:1.2rem;">
+                <img id="admin-logo-preview" src="https://placehold.co/100x100/d6dbc4/111111?text=Logo" alt="Preview Logo" style="width:68px; height:68px; flex-shrink:0; border-radius:50%; object-fit:cover; border:2px solid var(--border);">
+                <div style="flex:1; min-width:0;">
                     <label for="cfg-logo-file" style="margin-bottom:0.3rem;">Subir nuevo logo desde galería:</label>
-                    <input type="file" id="cfg-logo-file" accept="image/*" style="font-size:0.85rem;">
-                    <small class="hint" style="display:block; margin-top:0.2rem;">Se guarda automáticamente al elegir la foto.</small>
+                    <input type="file" id="cfg-logo-file" accept="image/*" style="font-size:0.82rem; width:100%; max-width:100%;">
+                    <small class="hint" style="display:block; margin-top:0.25rem; line-height:1.3;">Se guarda automáticamente al elegir la foto.</small>
                 </div>
             </div>
             <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
-            
+
             <h2>Datos y Seña</h2>
             <form id="form-config">
                 <div class="grid-2">

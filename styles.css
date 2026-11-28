@@ -50,7 +50,6 @@ body {
     object-fit: cover;
     border: 3px solid var(--olive-soft);
     margin: 0 auto 0.85rem auto !important;
-    display: block !important;
     background-color: var(--card-white);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
@@ -560,4 +559,98 @@ label { display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.3
     font-size: 0.86rem;
     font-weight: 600;
     margin-top: 0.85rem;
+}
+/* =========================================================
+   DISEÑO RESPONSIVE PARA NOTEBOOK / ESCRITORIO (>= 820px)
+   ========================================================= */
+@media (min-width: 820px) {
+    body {
+        padding-top: 1.5rem;
+        padding-bottom: 100px;
+    }
+
+    /* Portada expandida en formato web */
+    #view-home.page-wrapper {
+        max-width: 960px;
+        padding: 1.5rem 2rem;
+    }
+
+    /* Hero horizontal elegante en PC */
+    .studio-hero {
+        padding: 2.5rem 2rem;
+        margin-bottom: 2.2rem;
+    }
+
+    .studio-hero h1 {
+        font-size: 2.3rem;
+    }
+
+    .hero-bio {
+        max-width: 560px;
+        font-size: 1rem;
+    }
+
+    .studio-hero .btn-lg {
+        max-width: 320px;
+    }
+
+    /* Galería muestra ~2.5 a 3 fotos a la vez en PC */
+    .gallery-slide {
+        flex: 0 0 32%;
+    }
+
+    .gallery-slide img {
+        height: 260px;
+    }
+
+    /* Productos en 3 columnas en PC */
+    .products-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+    }
+
+    .product-card img {
+        height: 150px;
+    }
+
+    /* Horarios en 2 columnas para que no quede una lista larga */
+    .hours-card {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 2rem;
+        padding: 1.2rem 1.5rem;
+    }
+
+    .hours-line:nth-last-child(-n+2) {
+        border-bottom: none;
+    }
+
+    /* Flujo de reserva en 4 pasos más amplio y cómodo en PC */
+    #view-booking.page-wrapper {
+        max-width: 680px;
+        padding: 1.5rem;
+    }
+
+    .floating-bottom-bar {
+        max-width: 680px;
+        border-radius: 16px 16px 0 0;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        padding: 1rem 1.5rem;
+    }
+
+    .slots-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    /* Panel Admin más ancho en PC */
+    .container-single {
+        max-width: 780px;
+    }
+
+    .modal-card {
+        border-radius: 20px;
+        margin-bottom: auto;
+        margin-top: auto;
+    }
 }

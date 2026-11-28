@@ -1,22 +1,25 @@
-# Lashes Coty — Sistema de Reserva de Turnos
+# Lashes Coty — Plataforma de Reservas y Gestión para Estudio de Estética
 
-Aplicación web para la gestión y reserva de turnos de un estudio de estética y pestañas, desarrollada con enfoque en **Programación Orientada a Objetos (POO)** y resolución algorítmica de disponibilidad horaria.
-
-🔗 **Demo en vivo:** [Ver aplicación desplegada](https://nlferraris.github.io/lashesCoty/)
+Aplicación web *Mobile-First* y *Responsive* desarrollada para la gestión integral de turnos, catálogo de servicios, tienda de productos y administración en tiempo real de un estudio de pestañas (`@lashes_coty`).
 
 ## Funcionalidades Principales
-- **Cálculo dinámico de disponibilidad:** Algoritmo que evalúa la duración de cada servicio frente a la jornada laboral y los turnos ya agendados para ofrecer únicamente bloques horarios libres sin superposiciones.
-- **Catálogo de servicios:** Selección de tratamientos con duración estimada y tarifa actualizada.
-- **Gestión de agenda diaria:** Visualización cronológica de reservas del día, contador de turnos y cancelación con liberación automática del bloque horario.
-- **Persistencia local:** Almacenamiento en `localStorage` con serialización y rehidratación de instancias de clase (`Servicio` y `Turno`).
 
-## Arquitectura y Diseño Técnico
-El proyecto separa la lógica de dominio de la manipulación del DOM:
-- `models.js`: Define las entidades `Servicio`, `Turno` (con validación de solapamiento de intervalos `seSuperponeCon`) y `Agenda` (motor de búsqueda de slots disponibles).
-- `app.js`: Controlador de interfaz que conecta los eventos del formulario con el modelo de dominio.
-- `index.html` & `styles.css`: Interfaz responsiva desarrollada con CSS Grid y Flexbox.
+### Vista Pública (Clientas)
+- **Portada tipo Link-in-Bio:** Logo dinámico, galería de trabajos deslizable horizontalmente (*touch scroll-snap*), catálogo de productos con encargo directo por WhatsApp y horarios de atención en vivo.
+- **Asistente de Reserva en 4 Pasos:**
+  1. Selección de servicio con filtro por categoría, buscador y doble tarifa (*Colocación / 1ra vez* vs. *Servis*).
+  2. Cálculo de disponibilidad en tiempo real cruzando duración del servicio, horarios semanales, días bloqueados y turnos existentes sin superposición.
+  3. Reglas de negocio automáticas: detección de turnos desde las 18:00 hs o fechas marcadas como feriado con aplicación automática de recargos.
+  4. Resumen de reserva, cálculo de seña fija ($15.000) y saldo restante, copia rápida de Alias y redirección prellenada a WhatsApp para envío de comprobante.
 
-## Cómo ejecutarlo localmente
-1. Clonar el repositorio:
-   ```bash
-   git clone [https://github.com/NLFerraris/lashesCoty.git](https://github.com/NLFerraris/lashesCoty.git)
+### Panel de Administración CMS (`/admin.html`)
+- Acceso protegido por PIN con persistencia de sesión.
+- **Gestión de Turnos en Vivo:** Suscripción en tiempo real (`onSnapshot`) a las reservas por fecha, aprobación de señas y cancelación con liberación automática del bloque horario.
+- **Catálogo de Servicios y Precios:** Alta, edición y baja de servicios, duraciones y tarifas diferenciadas.
+- **Tienda y Galería:** Subida directa de imágenes desde dispositivos móviles con compresión automática en cliente a formato **WebP** mediante HTML5 Canvas.
+- **Agenda y Reglas:** Configuración de horarios por día de la semana, cierre de fechas específicas, marcación de feriados con recargo, alias bancario y número de WhatsApp.
+
+## Stack Tecnológico
+- **Frontend:** HTML5, CSS3 (Custom Properties, Flexbox, CSS Grid, Media Queries), JavaScript Vanilla (ES6 Modules).
+- **Backend / Base de Datos:** Firebase Cloud Firestore (consultas indexadas y listeners en tiempo real).
+- **Despliegue:** GitHub Pages.

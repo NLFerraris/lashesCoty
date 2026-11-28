@@ -174,8 +174,8 @@
                     <input type="text" id="prod-nombre" placeholder="Ej: Espuma Limpiadora Lash Shampoo" required>
                 </div>
                 <div class="form-group">
-                    <label>URL de imagen (opcional):</label>
-                    <input type="text" id="prod-imagen" placeholder="https://...">
+                    <label for="prod-imagen-file">Foto del producto (opcional):</label>
+                    <input type="file" id="prod-imagen-file" accept="image/*" style="font-size:0.85rem;">
                 </div>
                 <button type="submit" class="btn-dark">Agregar Producto</button>
             </form>
@@ -255,9 +255,15 @@
             <h2>Fotos de Galería (Portada)</h2>
             <form id="form-galeria">
                 <div class="form-group">
-                    <label>URL de la foto:</label>
-                    <input type="text" id="gal-url" placeholder="https://..." required>
+                    <label for="gal-file">Seleccionar foto de trabajo:</label>
+                    <input type="file" id="gal-file" accept="image/*" required style="font-size:0.85rem;">
                 </div>
+                <div class="form-group">
+                    <label>Descripción corta (opcional):</label>
+                    <input type="text" id="gal-titulo" placeholder="Ej: Volumen Ruso Art">
+                </div>
+                <button type="submit" class="btn-dark">Agregar Foto a Galería</button>
+            </form>
                 <div class="form-group">
                     <label>Descripción corta (opcional):</label>
                     <input type="text" id="gal-titulo" placeholder="Ej: Volumen Ruso Art">

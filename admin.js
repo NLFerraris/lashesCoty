@@ -164,6 +164,27 @@ formServicio.addEventListener("submit", async (e) => {
     await cargarServiciosAdmin();
     alert("Servicio guardado correctamente.");
 });
+function comprimirImagenABase64(file, maxAncho = 600, calidad = 0.8) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                const scale = Math.min(1, maxAncho / img.width);
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL("image/webp", calidad));
+            };
+            img.onerror = reject;
+            img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
 
 // ==========================================
 // 3. GESTIÓN DE PRODUCTOS
@@ -195,11 +216,18 @@ async function cargarProductosAdmin() {
 
 formProducto.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const fileInput = document.getElementById("prod-imagen-file");
+    let imagenBase64 = "";
+
+    if (fileInput.files && fileInput.files[0]) {
+        imagenBase64 = await comprimirImagenABase64(fileInput.files[0], 500, 0.8);
+    }
+
     await estudio.guardarProducto({
         marca: document.getElementById("prod-marca").value.trim(),
         nombre: document.getElementById("prod-nombre").value.trim(),
         precio: parseInt(document.getElementById("prod-precio").value),
-        imagenUrl: document.getElementById("prod-imagen").value.trim()
+        imagenUrl: imagenBase64
     });
     formProducto.reset();
     await cargarProductosAdmin();
@@ -375,7 +403,10 @@ async function cargarGaleriaAdmin() {
         const div = document.createElement("div");
         div.className = "admin-list-item";
         div.innerHTML = `
-            <div><strong>${f.titulo || "Foto de galería"}</strong><br><small style="word-break:break-all;">${f.url.slice(0, 40)}...</small></div>
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+                <img src="${f.url}" alt="Miniatura" style="width:44px; height:44px; border-radius:8px; object-fit:cover;">
+                <strong>${f.titulo || "Foto de galería"}</strong>
+            </div>
             <button class="btn-cancel">Borrar</button>
         `;
         div.querySelector("button").addEventListener("click", async () => {
@@ -388,11 +419,15 @@ async function cargarGaleriaAdmin() {
 
 document.getElementById("form-galeria").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const url = document.getElementById("gal-url").value.trim();
+    const fileInput = document.getElementById("gal-file");
+    if (!fileInput.files || !fileInput.files[0]) return alert("Seleccioná una foto.");
+
+    const imagenBase64 = await comprimirImagenABase64(fileInput.files[0], 700, 0.82);
     const titulo = document.getElementById("gal-titulo").value.trim();
-    await estudio.agregarFotoGaleria(url, titulo);
+    await estudio.agregarFotoGaleria(imagenBase64, titulo);
     document.getElementById("form-galeria").reset();
     await cargarGaleriaAdmin();
+    alert("Foto agregada a la galería.");
 });
 
 // Inicializar todo el panel

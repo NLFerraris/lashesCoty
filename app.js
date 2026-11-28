@@ -87,7 +87,7 @@ async function cargarPortada() {
         productosLista.forEach(prod => {
             const card = document.createElement("div");
             card.className = "product-card";
-            const imgTag = prod.imagenUrl ? `<img src="${prod.imagenUrl}" alt="${prod.nombre}">` : "";
+            const imgTag = prod.imagenUrl ? `<img src="${prod.imagenUrl}" alt="${prod.nombre}" onerror="this.style.display='none'">` : "";
             card.innerHTML = `
                 <div>
                     ${imgTag}

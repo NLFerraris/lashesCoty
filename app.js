@@ -38,83 +38,141 @@ function actualizarBarraInferior() {
 }
 
 // ==========================================
-// 1. CARGA INICIAL DE PORTADA (HOME)
+// 1. CARGA INICIAL DE PORTADA (HOME) CON CACHÉ
 // ==========================================
-async function cargarPortada() {
-    await estudio.inicializarCatalogoBaseSiVacio();
-    configActual = await estudio.obtenerConfiguracion();
-    serviciosLista = await estudio.obtenerServicios(true);
-    productosLista = await estudio.obtenerProductos();
-    galeriaLista = await estudio.obtenerGaleria();
+const CACHE_KEY = "lashes_coty_portada_v2";
 
-    document.getElementById("hero-ig").textContent = configActual.instagram || "@lashes_coty";
-    document.getElementById("hero-title").textContent = configActual.nombreEstudio || "Lashes Coty";
-    document.getElementById("hero-bio").textContent = configActual.bio;
-    
-    if (configActual.logoUrl) {
-        const heroLogo = document.getElementById("hero-logo");
-        heroLogo.src = configActual.logoUrl;
-        heroLogo.style.display = "block";
+function renderizarPortada(config, servicios, productos, galeria) {
+    if (!config) return;
+
+    configActual = config;
+    serviciosLista = servicios || [];
+    productosLista = productos || [];
+    galeriaLista = galeria || [];
+
+    // 1. Logo y textos del estudio
+    const heroLogo = document.getElementById("hero-logo");
+    if (heroLogo) {
+        if (config.logoUrl) {
+            heroLogo.src = config.logoUrl;
+            heroLogo.style.display = "block";
+        } else {
+            heroLogo.style.display = "none";
+        }
     }
 
-    // Galería deslizable en portada (si Coty aún no subió fotos, muestra ejemplos estéticos)
+    if (config.instagram) document.getElementById("hero-ig").textContent = config.instagram;
+    if (config.nombreEstudio) document.getElementById("hero-title").textContent = config.nombreEstudio;
+    if (config.bio) document.getElementById("hero-bio").textContent = config.bio;
+
+    // 2. Aplicar límite máximo de fecha al calendario si está configurado
+    if (inputBookingDate) {
+        if (config.fechaMaximaReserva) {
+            inputBookingDate.max = config.fechaMaximaReserva;
+        } else {
+            inputBookingDate.removeAttribute("max");
+        }
+    }
+
+// 3. Galería de trabajos (usa .gallery-slide y .gallery-caption de styles.css)
     const carousel = document.getElementById("home-gallery-carousel");
-    carousel.innerHTML = "";
-    const fotosMostrar = galeriaLista.length > 0 ? galeriaLista : [
-        { url: "https://images.unsplash.com/photo-1583001931096-959e9a1a6223?auto=format&fit=crop&w=700&q=80", titulo: "Volumen Ruso & Efecto Foxy" },
-        { url: "https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=700&q=80", titulo: "Diseño personalizado de mirada" },
-        { url: "https://images.unsplash.com/photo-1522337660859-02fbefca4702?auto=format&fit=crop&w=700&q=80", titulo: "Fibras Tecnológicas & Brown Lashes" }
-    ];
+    if (carousel) {
+        const fotosMostrar = galeriaLista.length > 0 ? galeriaLista : [
+            { url: "https://images.unsplash.com/photo-1583001931096-959e9a1a6223?auto=format&fit=crop&w=600&q=80", titulo: "Volumen Medio" },
+            { url: "https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=600&q=80", titulo: "Efecto Foxy" },
+            { url: "https://images.unsplash.com/photo-1522337660859-02fbefca4702?auto=format&fit=crop&w=600&q=80", titulo: "Volumen Ruso" }
+        ];
 
-    fotosMostrar.forEach(foto => {
-        const slide = document.createElement("div");
-        slide.className = "gallery-slide";
-        slide.innerHTML = `
-            <img src="${foto.url}" alt="${foto.titulo || 'Trabajo Lashes Coty'}">
-            ${foto.titulo ? `<div class="gallery-caption">${foto.titulo}</div>` : ""}
-        `;
-        carousel.appendChild(slide);
-    });
-
-    // Productos en portada
-    const secProd = document.getElementById("section-productos");
-    const gridProd = document.getElementById("home-products-grid");
-    if (productosLista.length === 0) {
-        secProd.style.display = "none";
-    } else {
-        secProd.style.display = "block";
-        gridProd.innerHTML = "";
-        productosLista.forEach(prod => {
-            const card = document.createElement("div");
-            card.className = "product-card";
-            const imgTag = prod.imagenUrl ? `<img src="${prod.imagenUrl}" alt="${prod.nombre}" onerror="this.style.display='none'">` : "";
-            card.innerHTML = `
-                <div>
-                    ${imgTag}
-                    <span class="product-brand">${prod.marca}</span>
-                    <div class="product-title">${prod.nombre}</div>
-                    <div class="product-price">$${Number(prod.precio).toLocaleString('es-AR')}</div>
-                </div>
-                <button type="button" class="btn-olive-sm">Encargar</button>
-            `;
-            card.querySelector("button").addEventListener("click", () => abrirModalProducto(prod));
-            gridProd.appendChild(card);
-        });
+        carousel.innerHTML = fotosMostrar.map(f => `
+            <div class="gallery-slide">
+                <img src="${f.url}" alt="${f.titulo || 'Trabajo Lashes Coty'}" loading="lazy">
+                ${f.titulo ? `<div class="gallery-caption">${f.titulo}</div>` : ""}
+            </div>
+        `).join("");
     }
 
-    // Horarios semanales en portada
-    const dias = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-    const hoursContainer = document.getElementById("home-hours-list");
-    hoursContainer.innerHTML = "";
-    for (let d = 0; d < 7; d++) {
-        const regla = configActual.horariosSemana[d];
-        const line = document.createElement("div");
-        line.className = "hours-line";
-        const horarioTxt = regla && regla.abierto
-            ? `${EstudioService.formatearHora(regla.apertura)} a ${EstudioService.formatearHora(regla.cierre)} hs`
-            : "Cerrado";
-        line.innerHTML = `<span>${dias[d]}</span><strong>${horarioTxt}</strong>`;
-        hoursContainer.appendChild(line);
+    // 4. Productos a la venta (usa .product-brand, .product-title, .product-price, .btn-olive-sm)
+    const secProductos = document.getElementById("section-productos");
+    const gridProductos = document.getElementById("home-products-grid");
+    if (gridProductos) {
+        if (productosLista.length === 0) {
+            if (secProductos) secProductos.style.display = "none";
+        } else {
+            if (secProductos) secProductos.style.display = "block";
+            gridProductos.innerHTML = "";
+            productosLista.forEach(prod => {
+                const card = document.createElement("div");
+                card.className = "product-card";
+                const imgTag = prod.imagenUrl
+                    ? `<img src="${prod.imagenUrl}" alt="${prod.nombre}" onerror="this.style.display='none'">`
+                    : "";
+
+                card.innerHTML = `
+                    <div>
+                        ${imgTag}
+                        <span class="product-brand">${prod.marca || ""}</span>
+                        <div class="product-title">${prod.nombre}</div>
+                    </div>
+                    <div>
+                        <div class="product-price">$${Number(prod.precio).toLocaleString("es-AR")}</div>
+                        <button type="button" class="btn-olive-sm">Encargar</button>
+                    </div>
+                `;
+                card.querySelector("button").addEventListener("click", () => abrirModalProducto(prod));
+                gridProductos.appendChild(card);
+            });
+        }
+    }
+
+    // 5. Horarios de Atención (usa .hours-line para que en PC se vea en 2 columnas)
+    const hoursList = document.getElementById("home-hours-list");
+    if (hoursList && config.horariosSemana) {
+        const ordenDias = [1, 2, 3, 4, 5, 6, 0];
+        const nombresDias = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+        hoursList.innerHTML = ordenDias.map(d => {
+            const regla = config.horariosSemana[d];
+            const horarioTxt = regla && regla.abierto
+                ? `${EstudioService.formatearHora(regla.apertura)} - ${EstudioService.formatearHora(regla.cierre)} hs`
+                : `<span style="color:var(--muted);">Cerrado</span>`;
+
+            return `
+                <div class="hours-line">
+                    <span>${nombresDias[d]}</span>
+                    <strong>${horarioTxt}</strong>
+                </div>
+            `;
+        }).join("");
+    }
+}
+
+async function cargarPortada() {
+    // Paso A: Pintar al instante desde caché local si existe
+    const cachedRaw = localStorage.getItem(CACHE_KEY);
+    if (cachedRaw) {
+        try {
+            const cached = JSON.parse(cachedRaw);
+            renderizarPortada(cached.config, cached.servicios, cached.productos, cached.galeria);
+        } catch {
+            localStorage.removeItem(CACHE_KEY);
+        }
+    }
+
+    // Paso B: Consultar Firestore en segundo plano para traer cambios frescos
+    await estudio.inicializarCatalogoBaseSiVacio();
+    const [config, servicios, productos, galeria] = await Promise.all([
+        estudio.obtenerConfiguracion(),
+        estudio.obtenerServicios(),
+        estudio.obtenerProductos(),
+        estudio.obtenerGaleria()
+    ]);
+
+    renderizarPortada(config, servicios, productos, galeria);
+
+    try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ config, servicios, productos, galeria }));
+    } catch {
+        console.warn("Caché local llena por peso de imágenes, operando directo desde nube.");
     }
 }
 
@@ -184,13 +242,12 @@ document.getElementById("btn-back-step").addEventListener("click", () => {
     }
 });
 
-// --- PASO 01: RENDERIZADO Y SELECCIÓN DE SERVICIO (OCULTA RECARGOS MANUALES) ---
+// --- PASO 01: RENDERIZADO Y SELECCIÓN DE SERVICIO ---
 function renderizarServiciosBooking() {
     const container = document.getElementById("booking-services-list");
     container.innerHTML = "";
 
     const filtrados = serviciosLista.filter(s => {
-        // Ocultamos cualquier ítem que sea recargo por feriado o por horario extra
         const nombreLower = s.nombre.toLowerCase();
         if (nombreLower.includes("feriado") || nombreLower.includes("horario extra")) return false;
 
@@ -279,13 +336,11 @@ function evaluarRecargosAutomaticos() {
     let recargo = 0;
     const motivos = [];
 
-    // 1. Verificar si la fecha es Feriado
     if (reservaState.esFeriadoDia) {
         recargo += Number(configActual.recargoFeriado || 10000);
         motivos.push(`Fecha feriado (${reservaState.motivoFeriadoDia || "Feriado"}): +$${Number(configActual.recargoFeriado || 10000).toLocaleString('es-AR')}`);
     }
 
-    // 2. Verificar si el horario seleccionado es >= 18:00 hs (1080 minutos)
     if (reservaState.horaInicio !== null && reservaState.horaInicio >= 1080) {
         recargo += Number(configActual.recargoHorarioExtra || 10000);
         motivos.push(`Turno desde las 18:00 hs (horario extra): +$${Number(configActual.recargoHorarioExtra || 10000).toLocaleString('es-AR')}`);
@@ -310,12 +365,18 @@ async function cargarSlotsPaso2() {
     reservaState.horaInicio = null;
     reservaState.fecha = inputBookingDate.value;
 
-    const { slots, esFeriado, motivoFeriado } = await estudio.obtenerHorariosDisponibles(reservaState.fecha, reservaState.servicio.duracionMinutos);
+    const { slots, esFeriado, motivoFeriado, fueraDeRango } = await estudio.obtenerHorariosDisponibles(reservaState.fecha, reservaState.servicio.duracionMinutos);
     reservaState.esFeriadoDia = esFeriado;
     reservaState.motivoFeriadoDia = motivoFeriado;
     evaluarRecargosAutomaticos();
 
     grid.innerHTML = "";
+
+    if (fueraDeRango) {
+        const limiteTxt = configActual.fechaMaximaReserva.split("-").reverse().join("/");
+        grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">La agenda solo está habilitada hasta el ${limiteTxt}.</p>`;
+        return;
+    }
 
     if (slots.length === 0) {
         grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">No hay turnos disponibles para este día (cerrado o agenda completa). Probá otra fecha.</p>`;

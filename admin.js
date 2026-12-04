@@ -302,6 +302,7 @@ async function cargarConfiguracionYBloqueos() {
     document.getElementById("cfg-recargo").value = cfg.recargoTransferencia;
     document.getElementById("cfg-alias").value = cfg.aliasBancario;
     document.getElementById("cfg-whatsapp").value = cfg.whatsappNumero;
+    document.getElementById("cfg-fecha-maxima").value = cfg.fechaMaximaReserva || "";
 
     horariosContainer.innerHTML = "";
     for (let d = 0; d < 7; d++) {
@@ -318,6 +319,7 @@ async function cargarConfiguracionYBloqueos() {
         horariosContainer.appendChild(row);
     }
 
+    renderizarAjustesHorarios(cfg);
     await cargarBloqueosAdmin();
 }
 
@@ -337,31 +339,102 @@ document.getElementById("form-config").addEventListener("submit", async (e) => {
         recargoTransferencia: parseInt(document.getElementById("cfg-recargo").value),
         aliasBancario: document.getElementById("cfg-alias").value.trim(),
         whatsappNumero: document.getElementById("cfg-whatsapp").value.trim(),
+        fechaMaximaReserva: document.getElementById("cfg-fecha-maxima").value || "",
         horariosSemana
     });
     alert("Configuración y horarios guardados.");
 });
 
-document.getElementById("form-config").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const horariosSemana = {};
-    for (let d = 0; d < 7; d++) {
-        horariosSemana[d] = {
-            abierto: document.getElementById(`dia-abierto-${d}`).checked,
-            apertura: timeInputAMinutos(document.getElementById(`dia-apertura-${d}`).value),
-            cierre: timeInputAMinutos(document.getElementById(`dia-cierre-${d}`).value)
-        };
+// --- AJUSTE PUNTUAL DE HORARIOS (EXTRA / QUITADOS) ---
+function renderizarAjustesHorarios(cfg) {
+    const contenedor = document.getElementById("lista-ajustes-horarios");
+    if (!contenedor) return;
+
+    const extras = cfg.horariosExtra || {};
+    const quitados = cfg.horariosQuitados || {};
+    const items = [];
+
+    Object.entries(extras).forEach(([fecha, horas]) => {
+        horas.forEach(min => items.push({ tipo: "EXTRA", fecha, min }));
+    });
+    Object.entries(quitados).forEach(([fecha, horas]) => {
+        horas.forEach(min => items.push({ tipo: "QUITADO", fecha, min }));
+    });
+
+    items.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.min - b.min);
+
+    if (items.length === 0) {
+        contenedor.innerHTML = `<p class="hint">No hay horarios puntuales agregados ni quitados.</p>`;
+        return;
     }
 
-    await estudio.guardarConfiguracion({
-        montoSeniaFija: parseInt(document.getElementById("cfg-senia").value),
-        recargoTransferencia: parseInt(document.getElementById("cfg-recargo").value),
-        aliasBancario: document.getElementById("cfg-alias").value.trim(),
-        whatsappNumero: document.getElementById("cfg-whatsapp").value.trim(),
-        horariosSemana
+    contenedor.innerHTML = "";
+    items.forEach(item => {
+        const fechaFormateada = item.fecha.split("-").reverse().join("/");
+        const etiqueta = item.tipo === "EXTRA"
+            ? `<span style="color:#2e6b34; font-weight:600;">+ Extra</span>`
+            : `<span style="color:#b3261e; font-weight:600;">- Quitado</span>`;
+
+        const div = document.createElement("div");
+        div.className = "admin-list-item";
+        div.innerHTML = `
+            <div>${etiqueta} · <strong>${fechaFormateada}</strong> a las <strong>${minutosATimeInput(item.min)} hs</strong></div>
+            <button type="button" class="btn-cancel">Borrar</button>
+        `;
+        div.querySelector("button").addEventListener("click", async () => {
+            await eliminarAjusteHorario(item.tipo, item.fecha, item.min);
+        });
+        contenedor.appendChild(div);
     });
-    alert("Configuración y horarios guardados.");
-});
+}
+
+async function guardarAjusteHorario(tipo) {
+    const fecha = document.getElementById("ajuste-fecha").value;
+    const horaStr = document.getElementById("ajuste-hora").value;
+    if (!fecha || !horaStr) return alert("Seleccioná fecha y hora.");
+
+    const min = timeInputAMinutos(horaStr);
+    const cfg = await estudio.obtenerConfiguracion();
+    const horariosExtra = { ...(cfg.horariosExtra || {}) };
+    const horariosQuitados = { ...(cfg.horariosQuitados || {}) };
+
+    if (horariosExtra[fecha]) {
+        horariosExtra[fecha] = horariosExtra[fecha].filter(h => h !== min);
+    }
+    if (horariosQuitados[fecha]) {
+        horariosQuitados[fecha] = horariosQuitados[fecha].filter(h => h !== min);
+    }
+
+    if (tipo === "EXTRA") {
+        horariosExtra[fecha] = [...(horariosExtra[fecha] || []), min];
+    } else {
+        horariosQuitados[fecha] = [...(horariosQuitados[fecha] || []), min];
+    }
+
+    await estudio.guardarConfiguracion({ horariosExtra, horariosQuitados });
+    const cfgActualizada = await estudio.obtenerConfiguracion();
+    renderizarAjustesHorarios(cfgActualizada);
+    document.getElementById("ajuste-hora").value = "";
+}
+
+async function eliminarAjusteHorario(tipo, fecha, min) {
+    const cfg = await estudio.obtenerConfiguracion();
+    const horariosExtra = { ...(cfg.horariosExtra || {}) };
+    const horariosQuitados = { ...(cfg.horariosQuitados || {}) };
+    const mapa = tipo === "EXTRA" ? horariosExtra : horariosQuitados;
+
+    if (mapa[fecha]) {
+        mapa[fecha] = mapa[fecha].filter(h => h !== min);
+        if (mapa[fecha].length === 0) delete mapa[fecha];
+    }
+
+    await estudio.guardarConfiguracion({ horariosExtra, horariosQuitados });
+    const cfgActualizada = await estudio.obtenerConfiguracion();
+    renderizarAjustesHorarios(cfgActualizada);
+}
+
+document.getElementById("btn-agregar-hora")?.addEventListener("click", () => guardarAjusteHorario("EXTRA"));
+document.getElementById("btn-quitar-hora")?.addEventListener("click", () => guardarAjusteHorario("QUITADO"));
 
 async function cargarBloqueosAdmin() {
     const lista = document.getElementById("lista-bloqueos-admin");

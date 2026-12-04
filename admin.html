@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <title>Panel Admin | Lashes Coty</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
     <link rel="stylesheet" href="styles.css">
     <style>
         /* Estilos específicos del Panel de Administración */
@@ -227,7 +228,28 @@
                 <button type="submit" class="btn-dark" style="margin-top:1rem;">Guardar Configuración</button>
             </form>
 
-          <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
+            <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
+            <h2>Límite de Agenda</h2>
+            <div class="form-group">
+                <label for="cfg-fecha-maxima">Permitir reservas hasta el día (opcional):</label>
+                <input type="date" id="cfg-fecha-maxima">
+                <small class="hint">Dejalo vacío para no poner límite. Ej: si elegís 31/12/2026, enero queda bloqueado.</small>
+            </div>
+
+            <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
+            <h2>Agregar o Quitar Horarios Puntuales</h2>
+            <p class="hint" style="margin-bottom:0.6rem;">Habilitá un turno extra o bloqueá una hora específica de una fecha puntual.</p>
+            <div style="display:flex; gap:0.5rem; margin-bottom:0.6rem;">
+                <input type="date" id="ajuste-fecha" style="flex:1; min-width:0;">
+                <input type="time" id="ajuste-hora" step="3600" style="flex:1; min-width:0;">
+            </div>
+            <div style="display:flex; gap:0.5rem; margin-bottom:0.8rem;">
+                <button type="button" id="btn-agregar-hora" class="btn-olive" style="flex:1;">+ Habilitar Hora</button>
+                <button type="button" id="btn-quitar-hora" class="btn-cancel" style="flex:1;">- Quitar Hora</button>
+            </div>
+            <div id="lista-ajustes-horarios"></div>
+
+            <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
             <h2>Días Cerrados o Feriados (con Recargo)</h2>
             <form id="form-bloqueo">
                 <div class="grid-2">

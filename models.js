@@ -46,7 +46,10 @@ export class EstudioService {
             recargoTransferencia: 2000,
             recargoHorarioExtra: 10000, // Después de las 18:00 hs
             recargoFeriado: 10000,      // Días feriados
-            intervaloMinutos: 30,
+            intervaloMinutos: 60,
+            fechaMaximaReserva: "",
+            horariosExtra: {},
+            horariosQuitados: {},
             horariosSemana: {
                 0: { abierto: false, apertura: 540, cierre: 1140 },
                 1: { abierto: false, apertura: 540, cierre: 1140 },
@@ -67,6 +70,7 @@ export class EstudioService {
 
     async guardarConfiguracion(nuevaConfig) {
         await setDoc(this.configDocRef, nuevaConfig, { merge: true });
+        localStorage.removeItem("lashes_coty_portada_v2");
     }
 
     // --- GALERÍA DE TRABAJOS ---
@@ -195,31 +199,61 @@ export class EstudioService {
         });
     }
 
-    async obtenerHorariosDisponibles(fecha, duracionMinutos) {
+async obtenerHorariosDisponibles(fecha, duracionMinutos) {
         const config = await this.obtenerConfiguracion();
+
+        // Validar límite máximo de fecha habilitada para reservar
+        if (config.fechaMaximaReserva && fecha > config.fechaMaximaReserva) {
+            return { slots: [], esFeriado: false, motivoFeriado: "", fueraDeRango: true };
+        }
+
         const [anio, mes, dia] = fecha.split("-").map(Number);
         const diaSemana = new Date(anio, mes - 1, dia).getDay();
         const reglaDia = config.horariosSemana[diaSemana];
-
-        if (!reglaDia || !reglaDia.abierto) return { slots: [], esFeriado: false, motivoFeriado: "" };
 
         const especiales = await this.obtenerFechasEspecialesPorFecha(fecha);
         if (especiales.some(e => e.tipo === "CERRADO" || e.todoElDia === true)) {
             return { slots: [], esFeriado: false, motivoFeriado: "" };
         }
 
+        const quitados = (config.horariosQuitados && config.horariosQuitados[fecha]) || [];
+        const extras = (config.horariosExtra && config.horariosExtra[fecha]) || [];
+
+        // Si el día está cerrado por regla semanal y tampoco tiene horarios extra habilitados, salir
+        if ((!reglaDia || !reglaDia.abierto) && extras.length === 0) {
+            return { slots: [], esFeriado: false, motivoFeriado: "" };
+        }
+
         const feriadoObj = especiales.find(e => e.tipo === "FERIADO");
         const turnosDelDia = await this.obtenerTurnosPorFecha(fecha);
         const slots = [];
-        const paso = config.intervaloMinutos || 30;
+        const paso = 60;
 
-        for (let inicio = reglaDia.apertura; inicio + duracionMinutos <= reglaDia.cierre; inicio += paso) {
-            const fin = inicio + duracionMinutos;
-            const pisaTurno = turnosDelDia.some(t => t.seSuperponeCon(inicio, fin));
-            if (!pisaTurno) {
-                slots.push(inicio);
+        // 1. Horarios base de la semana (si el día abre normalmente)
+        if (reglaDia && reglaDia.abierto) {
+            for (let inicio = reglaDia.apertura; inicio + duracionMinutos <= reglaDia.cierre; inicio += paso) {
+                if (quitados.includes(inicio)) continue;
+
+                const fin = inicio + duracionMinutos;
+                const pisaTurno = turnosDelDia.some(t => t.seSuperponeCon(inicio, fin));
+                if (!pisaTurno) {
+                    slots.push(inicio);
+                }
             }
         }
+
+        // 2. Horarios extra agregados puntualmente para esta fecha
+        for (const inicioExtra of extras) {
+            if (slots.includes(inicioExtra) || quitados.includes(inicioExtra)) continue;
+
+            const finExtra = inicioExtra + duracionMinutos;
+            const pisaTurno = turnosDelDia.some(t => t.seSuperponeCon(inicioExtra, finExtra));
+            if (!pisaTurno) {
+                slots.push(inicioExtra);
+            }
+        }
+
+        slots.sort((a, b) => a - b);
 
         return {
             slots,

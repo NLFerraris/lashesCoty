@@ -48,6 +48,7 @@ export class EstudioService {
             recargoFeriado: 10000,      // Días feriados
             intervaloMinutos: 60,
             fechaMaximaReserva: "",
+            descanso: { activo: false, inicio: 780, fin: 840 },
             horariosExtra: {},
             horariosQuitados: {},
             horariosSemana: {
@@ -229,12 +230,19 @@ async obtenerHorariosDisponibles(fecha, duracionMinutos) {
         const slots = [];
         const paso = 60;
 
-        // 1. Horarios base de la semana (si el día abre normalmente)
+        // 1. Horarios base de la semana (descartando quitados y franja de almuerzo/descanso)
+        const descanso = config.descanso;
         if (reglaDia && reglaDia.abierto) {
             for (let inicio = reglaDia.apertura; inicio + duracionMinutos <= reglaDia.cierre; inicio += paso) {
                 if (quitados.includes(inicio)) continue;
 
                 const fin = inicio + duracionMinutos;
+
+                // Si el descanso está activo y el turno se superpone con el horario de almuerzo, saltar
+                if (descanso && descanso.activo && inicio < descanso.fin && fin > descanso.inicio) {
+                    continue;
+                }
+
                 const pisaTurno = turnosDelDia.some(t => t.seSuperponeCon(inicio, fin));
                 if (!pisaTurno) {
                     slots.push(inicio);
@@ -285,6 +293,47 @@ async obtenerHorariosDisponibles(fecha, duracionMinutos) {
 
     async eliminarTurno(id) {
         await deleteDoc(doc(db, "turnos", id));
+    }
+    
+    // --- MÉTRICAS MENSUALES (BALANCE) ---
+    async obtenerTurnosPorMes(anioMes) {
+        // anioMes formato "YYYY-MM", ej: "2026-12"
+        const inicio = `${anioMes}-01`;
+        const fin = `${anioMes}-31`;
+        const q = query(
+            this.turnosRef,
+            where("fecha", ">=", inicio),
+            where("fecha", "<=", fin)
+        );
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(docSnap => {
+            const d = docSnap.data();
+            return new Turno(
+                docSnap.id, d.clienteNombre, d.clienteTelefono, d.servicioNombre,
+                d.tipoTarifa, d.precioTotal, d.seniaMonto, d.duracionMinutos,
+                d.fecha, d.horaInicio, d.estado
+            );
+        });
+    }
+
+    // --- REPROGRAMACIÓN RÁPIDA DE TURNO ---
+    async reprogramarTurno(idTurno, nuevaFecha, nuevaHoraInicio, duracionMinutos) {
+        // 1. Verificar disponibilidad real (descartando el propio turno si se mueve dentro del mismo día)
+        const config = await this.obtenerConfiguracion();
+        const turnosDelDia = (await this.obtenerTurnosPorFecha(nuevaFecha))
+            .filter(t => t.id !== idTurno);
+
+        const nuevoFin = nuevaHoraInicio + duracionMinutos;
+        const pisaOtro = turnosDelDia.some(t => t.seSuperponeCon(nuevaHoraInicio, nuevoFin));
+        if (pisaOtro) {
+            throw new Error("El horario seleccionado se superpone con otro turno ya agendado.");
+        }
+
+        await updateDoc(doc(db, "turnos", idTurno), {
+            fecha: nuevaFecha,
+            horaInicio: nuevaHoraInicio,
+            horaFin: nuevoFin
+        });
     }
 
     static formatearHora(minutos) {

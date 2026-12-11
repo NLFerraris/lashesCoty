@@ -89,10 +89,12 @@
     <main class="container container-single">
         <!-- Navegación por Pestañas -->
         <nav class="admin-tabs">
-            <button class="tab-btn active" data-tab="tab-turnos">📅 Turnos</button>
-            <button class="tab-btn" data-tab="tab-servicios">✨ Servicios</button>
-            <button class="tab-btn" data-tab="tab-productos">🛍️ Productos</button>
-            <button class="tab-btn" data-tab="tab-horarios">⚙️ Horarios y Config</button>
+            <button type="button" class="tab-btn active" data-tab="tab-turnos">📅 Turnos</button>
+            <button type="button" class="tab-btn" data-tab="tab-servicios">✨ Servicios</button>
+            <button type="button" class="tab-btn" data-tab="tab-productos">🛍️ Productos</button>
+            <button type="button" class="tab-btn" data-tab="tab-horarios">🕒 Horarios</button>
+            <button type="button" class="tab-btn" data-tab="tab-config">⚙️ Config</button>
+            <button type="button" class="tab-btn" data-tab="tab-balance">📊 Balance</button>
         </nav>
 
         <!-- PESTAÑA 1: TURNOS DEL DÍA -->
@@ -186,57 +188,39 @@
             <div id="lista-productos-admin"></div>
         </section>
 
-        <!-- PESTAÑA 4: HORARIOS, BLOQUEOS Y CONFIGURACIÓN -->
+        <!-- PESTAÑA 4: HORARIOS Y AGENDA -->
         <section id="tab-horarios" class="tab-panel card">
-            <h2>Logo del Estudio</h2>
-            <div style="display:flex; align-items:center; gap:0.85rem; margin-bottom:1.2rem;">
-                <img id="admin-logo-preview" src="https://placehold.co/100x100/d6dbc4/111111?text=Logo" alt="Preview Logo" style="width:68px; height:68px; flex-shrink:0; border-radius:50%; object-fit:cover; border:2px solid var(--border);">
-                <div style="flex:1; min-width:0;">
-                    <label for="cfg-logo-file" style="margin-bottom:0.3rem;">Subir nuevo logo desde galería:</label>
-                    <input type="file" id="cfg-logo-file" accept="image/*" style="font-size:0.82rem; width:100%; max-width:100%;">
-                    <small class="hint" style="display:block; margin-top:0.25rem; line-height:1.3;">Se guarda automáticamente al elegir la foto.</small>
+            <h2>Horarios Semanales</h2>
+            <p class="hint" style="margin-bottom:0.8rem;">Definí los días y horarios habituales de atención.</p>
+
+            <div id="horarios-semana-container"></div>
+
+            <div class="card-cream" style="margin: 1rem 0; background: var(--bg-cream);">
+                <label style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.6rem;">
+                    <input type="checkbox" id="cfg-descanso-activo">
+                    <span>Bloquear horario fijo de almuerzo / descanso</span>
+                </label>
+                <div class="grid-2">
+                    <div>
+                        <small class="hint">Desde:</small>
+                        <input type="time" id="cfg-descanso-inicio" value="13:00">
+                    </div>
+                    <div>
+                        <small class="hint">Hasta:</small>
+                        <input type="time" id="cfg-descanso-fin" value="14:00">
+                    </div>
                 </div>
             </div>
-            <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
 
-            <h2>Datos y Seña</h2>
-            <form id="form-config">
-                <div class="grid-2">
-                    <div class="form-group">
-                        <label>Monto Seña Fija ($):</label>
-                        <input type="number" id="cfg-senia" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Recargo Transferencia ($):</label>
-                        <input type="number" id="cfg-recargo" required>
-                    </div>
-                </div>
-                <div class="grid-2">
-                    <div class="form-group">
-                        <label>Alias Bancario / MP:</label>
-                        <input type="text" id="cfg-alias" required>
-                    </div>
-                    <div class="form-group">
-                        <label>WhatsApp (con 549):</label>
-                        <input type="text" id="cfg-whatsapp" required>
-                    </div>
-                </div>
-
-                <h2 style="margin-top:1.2rem;">Horarios Semanales</h2>
-                <div id="horarios-semana-container"></div>
-
-                <button type="submit" class="btn-dark" style="margin-top:1rem;">Guardar Configuración</button>
-            </form>
-
-            <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
-            <h2>Límite de Agenda</h2>
-            <div class="form-group">
+            <div class="form-group" style="margin-top:1rem;">
                 <label for="cfg-fecha-maxima">Permitir reservas hasta el día (opcional):</label>
                 <input type="date" id="cfg-fecha-maxima">
                 <small class="hint">Dejalo vacío para no poner límite. Ej: si elegís 31/12/2026, enero queda bloqueado.</small>
             </div>
 
-            <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
+            <button type="button" id="btn-guardar-horarios" class="btn-dark">Guardar Horarios y Agenda</button>
+
+            <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
             <h2>Agregar o Quitar Horarios Puntuales</h2>
             <p class="hint" style="margin-bottom:0.6rem;">Habilitá un turno extra o bloqueá una hora específica de una fecha puntual.</p>
             <div style="display:flex; gap:0.5rem; margin-bottom:0.6rem;">
@@ -272,6 +256,45 @@
                 <button type="submit" class="btn-dark">Guardar Fecha Especial</button>
             </form>
             <div id="lista-bloqueos-admin" style="margin-top:1rem;"></div>
+        </section>
+
+        <!-- PESTAÑA 5: CONFIGURACIÓN DEL ESTUDIO -->
+        <section id="tab-config" class="tab-panel card">
+            <h2>Logo del Estudio</h2>
+            <div style="display:flex; align-items:center; gap:0.85rem; margin-bottom:1.2rem;">
+                <img id="admin-logo-preview" src="https://placehold.co/100x100/d6dbc4/111111?text=Logo" alt="Preview Logo" style="width:68px; height:68px; flex-shrink:0; border-radius:50%; object-fit:cover; border:2px solid var(--border);">
+                <div style="flex:1; min-width:0;">
+                    <label for="cfg-logo-file" style="margin-bottom:0.3rem;">Subir nuevo logo desde galería:</label>
+                    <input type="file" id="cfg-logo-file" accept="image/*" style="font-size:0.82rem; width:100%; max-width:100%;">
+                    <small class="hint" style="display:block; margin-top:0.25rem; line-height:1.3;">Se guarda automáticamente al elegir la foto.</small>
+                </div>
+            </div>
+
+            <hr style="margin: 1.2rem 0; border: none; border-top: 1px solid var(--border);">
+            <h2>Datos y Seña</h2>
+            <form id="form-config">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Monto Seña Fija ($):</label>
+                        <input type="number" id="cfg-senia" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Recargo Transferencia ($):</label>
+                        <input type="number" id="cfg-recargo" required>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Alias Bancario / MP:</label>
+                        <input type="text" id="cfg-alias" required>
+                    </div>
+                    <div class="form-group">
+                        <label>WhatsApp (con 549):</label>
+                        <input type="text" id="cfg-whatsapp" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn-dark" style="margin-top:0.6rem;">Guardar Datos y Seña</button>
+            </form>
 
             <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
             <h2>Fotos de Galería (Portada)</h2>
@@ -286,14 +309,71 @@
                 </div>
                 <button type="submit" class="btn-dark">Agregar Foto a Galería</button>
             </form>
-                <div class="form-group">
-                    <label>Descripción corta (opcional):</label>
-                    <input type="text" id="gal-titulo" placeholder="Ej: Volumen Ruso Art">
-                </div>
-                <button type="submit" class="btn-dark">Agregar Foto a Galería</button>
-            </form>
             <div id="lista-galeria-admin" style="margin-top:1rem;"></div>
         </section>
+
+        <!-- PESTAÑA 6: BALANCE MENSUAL -->
+        <section id="tab-balance" class="tab-panel">
+            <div class="card">
+                <div class="panel-header">
+                    <h2>Balance Mensual</h2>
+                    <input type="month" id="balance-mes" style="width:auto; min-height:38px; padding:0.3rem 0.6rem;">
+                </div>
+                <p class="hint" style="margin-bottom:1rem;">Métricas calculadas sobre los turnos con seña confirmada del mes seleccionado.</p>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.75rem; margin-bottom:1rem;">
+                    <div class="card-cream" style="background:var(--bg-cream);">
+                        <small class="hint">Turnos Confirmados</small>
+                        <strong id="bal-cantidad" style="font-size:1.35rem; display:block;">0</strong>
+                    </div>
+                    <div class="card-cream" style="background:var(--bg-cream);">
+                        <small class="hint">Facturación Total</small>
+                        <strong id="bal-total" style="font-size:1.35rem; display:block;">$0</strong>
+                    </div>
+                    <div class="card-cream" style="background:#f4f6ee;">
+                        <small class="hint">Señas Cobradas</small>
+                        <strong id="bal-senias" style="font-size:1.2rem; display:block; color:#2e6b34;">$0</strong>
+                    </div>
+                    <div class="card-cream" style="background:#fff8e6;">
+                        <small class="hint">Saldo en Estudio</small>
+                        <strong id="bal-saldo" style="font-size:1.2rem; display:block; color:#7a5800;">$0</strong>
+                    </div>
+                </div>
+
+                <div class="card-cream" style="margin-bottom:1rem;">
+                    <small class="hint">Servicio más solicitado del mes:</small>
+                    <strong id="bal-top-servicio" style="display:block; font-size:1rem; margin-top:0.2rem;">—</strong>
+                </div>
+
+                <h3 style="font-size:1rem; margin-bottom:0.5rem;">Desglose por Servicio</h3>
+                <div id="bal-desglose-servicios"></div>
+            </div>
+        </section>
+
+        <!-- MODAL DE REPROGRAMACIÓN RÁPIDA -->
+        <div id="reprogramar-modal" class="modal-backdrop" style="display:none;">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3>Reprogramar Turno</h3>
+                    <button type="button" id="btn-cerrar-reprog" class="btn-icon">✕</button>
+                </div>
+                <p id="reprog-info-cliente" class="hint" style="margin:0.5rem 0 1rem 0;"></p>
+
+                <div class="form-group">
+                    <label for="reprog-fecha">Nueva fecha:</label>
+                    <input type="date" id="reprog-fecha">
+                </div>
+
+                <div class="form-group">
+                    <label>Horarios libres disponibles:</label>
+                    <div id="reprog-slots-grid" class="slots-grid"></div>
+                </div>
+
+                <button type="button" id="btn-confirmar-reprog" class="btn-black" style="width:100%; margin-top:0.8rem;" disabled>
+                    Confirmar cambio de horario
+                </button>
+            </div>
+        </div>
     </main>
 
     <script type="module" src="admin.js"></script>

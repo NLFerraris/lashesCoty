@@ -62,8 +62,10 @@ function suscribirTurnosFecha(fecha) {
                     </span>
                 </div>
                 <div class="item-actions">
-                    ${!esConfirmado ? `<button class="btn-confirm-deposit">Aprobar Seña</button>` : ''}
-                    <button class="btn-cancel">Cancelar</button>
+                    ${!esConfirmado ? `<button type="button" class="btn-confirm-deposit">Aprobar Seña</button>` : ''}
+                    ${esConfirmado ? `<button type="button" class="btn-olive btn-remind" style="font-size:0.78rem; padding:0.35rem 0.6rem;">📲 Recordar</button>` : ''}
+                    <button type="button" class="btn-sm btn-reprog" style="font-size:0.78rem; padding:0.35rem 0.6rem;">🕒 Mover</button>
+                    <button type="button" class="btn-cancel">Cancelar</button>
                 </div>
             `;
 
@@ -72,6 +74,16 @@ function suscribirTurnosFecha(fecha) {
                     await estudio.confirmarSenia(t.id);
                 });
             }
+
+            if (esConfirmado) {
+                item.querySelector(".btn-remind").addEventListener("click", () => {
+                    enviarRecordatorioWhatsApp(t);
+                });
+            }
+
+            item.querySelector(".btn-reprog").addEventListener("click", () => {
+                abrirModalReprogramar(t);
+            });
 
             item.querySelector(".btn-cancel").addEventListener("click", async () => {
                 if (confirm(`¿Cancelar el turno de ${t.clienteNombre}? El horario quedará libre nuevamente.`)) {
@@ -304,6 +316,11 @@ async function cargarConfiguracionYBloqueos() {
     document.getElementById("cfg-whatsapp").value = cfg.whatsappNumero;
     document.getElementById("cfg-fecha-maxima").value = cfg.fechaMaximaReserva || "";
 
+    const descanso = cfg.descanso || { activo: false, inicio: 780, fin: 840 };
+    document.getElementById("cfg-descanso-activo").checked = Boolean(descanso.activo);
+    document.getElementById("cfg-descanso-inicio").value = minutosATimeInput(descanso.inicio);
+    document.getElementById("cfg-descanso-fin").value = minutosATimeInput(descanso.fin);
+
     horariosContainer.innerHTML = "";
     for (let d = 0; d < 7; d++) {
         const regla = cfg.horariosSemana[d];
@@ -323,8 +340,7 @@ async function cargarConfiguracionYBloqueos() {
     await cargarBloqueosAdmin();
 }
 
-document.getElementById("form-config").addEventListener("submit", async (e) => {
-    e.preventDefault();
+async function guardarConfiguracionCompleta() {
     const horariosSemana = {};
     for (let d = 0; d < 7; d++) {
         horariosSemana[d] = {
@@ -340,9 +356,23 @@ document.getElementById("form-config").addEventListener("submit", async (e) => {
         aliasBancario: document.getElementById("cfg-alias").value.trim(),
         whatsappNumero: document.getElementById("cfg-whatsapp").value.trim(),
         fechaMaximaReserva: document.getElementById("cfg-fecha-maxima").value || "",
+        descanso: {
+            activo: document.getElementById("cfg-descanso-activo").checked,
+            inicio: timeInputAMinutos(document.getElementById("cfg-descanso-inicio").value),
+            fin: timeInputAMinutos(document.getElementById("cfg-descanso-fin").value)
+        },
         horariosSemana
     });
-    alert("Configuración y horarios guardados.");
+    alert("Cambios guardados correctamente.");
+}
+
+document.getElementById("form-config").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await guardarConfiguracionCompleta();
+});
+
+document.getElementById("btn-guardar-horarios")?.addEventListener("click", async () => {
+    await guardarConfiguracionCompleta();
 });
 
 // --- AJUSTE PUNTUAL DE HORARIOS (EXTRA / QUITADOS) ---
@@ -503,8 +533,167 @@ document.getElementById("form-galeria").addEventListener("submit", async (e) => 
     alert("Foto agregada a la galería.");
 });
 
+// ==========================================
+// 5. RECORDATORIO WHATSAPP + REPROGRAMACIÓN + BALANCE
+// ==========================================
+function normalizarTelefonoAR(telRaw) {
+    let digits = String(telRaw || "").replace(/\D/g, "");
+    if (digits.startsWith("0")) digits = digits.slice(1);
+    if (!digits.startsWith("54")) digits = "549" + digits;
+    return digits;
+}
+
+function enviarRecordatorioWhatsApp(turno) {
+    const telefono = normalizarTelefonoAR(turno.clienteTelefono);
+    const [a, m, d] = turno.fecha.split("-");
+    const horaTxt = EstudioService.formatearHora(turno.horaInicio);
+
+    // Detectar si el turno es mañana respecto a hoy
+    const maniana = new Date();
+    maniana.setDate(maniana.getDate() + 1);
+    const manianaLocal = `${maniana.getFullYear()}-${String(maniana.getMonth() + 1).padStart(2, "0")}-${String(maniana.getDate()).padStart(2, "0")}`;
+    const cuandoTxt = turno.fecha === manianaLocal ? "mañana" : `el día ${d}/${m}/${a}`;
+
+    const mensaje = `Hola *${turno.clienteNombre}*! ✨ Te recordamos tu turno en *Lashes Coty* para *${cuandoTxt}* a las *${horaTxt} hs* (${turno.servicioNombre}).\n\nPor favor confirmame si asistís. ¡Te espero! 💖`;
+    window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`, "_blank");
+}
+
+// --- MODAL DE REPROGRAMACIÓN RÁPIDA ---
+let turnoAReprogramar = null;
+let nuevaHoraSeleccionada = null;
+const modalReprog = document.getElementById("reprogramar-modal");
+const inputReprogFecha = document.getElementById("reprog-fecha");
+const btnConfirmarReprog = document.getElementById("btn-confirmar-reprog");
+
+async function abrirModalReprogramar(turno) {
+    turnoAReprogramar = turno;
+    nuevaHoraSeleccionada = null;
+    btnConfirmarReprog.disabled = true;
+
+    const horaActualTxt = EstudioService.formatearHora(turno.horaInicio);
+    const fechaActualTxt = turno.fecha.split("-").reverse().join("/");
+    document.getElementById("reprog-info-cliente").innerHTML =
+        `Clienta: <strong>${turno.clienteNombre}</strong> · ${turno.servicioNombre} (${turno.duracionMinutos} min)<br>Turno actual: <strong>${fechaActualTxt} a las ${horaActualTxt} hs</strong>`;
+
+    inputReprogFecha.min = new Date().toISOString().split("T")[0];
+    inputReprogFecha.value = turno.fecha;
+    modalReprog.style.display = "flex";
+    await cargarSlotsReprogramacion();
+}
+
+async function cargarSlotsReprogramacion() {
+    const grid = document.getElementById("reprog-slots-grid");
+    grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">Buscando horarios disponibles...</p>`;
+    nuevaHoraSeleccionada = null;
+    btnConfirmarReprog.disabled = true;
+
+    const fechaElegida = inputReprogFecha.value;
+    const { slots } = await estudio.obtenerHorariosDisponibles(fechaElegida, turnoAReprogramar.duracionMinutos);
+
+    grid.innerHTML = "";
+    if (slots.length === 0) {
+        grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">No hay horarios libres para esta fecha.</p>`;
+        return;
+    }
+
+    slots.forEach(mins => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-btn";
+        btn.textContent = EstudioService.formatearHora(mins);
+        btn.addEventListener("click", () => {
+            grid.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            nuevaHoraSeleccionada = mins;
+            btnConfirmarReprog.disabled = false;
+        });
+        grid.appendChild(btn);
+    });
+}
+
+inputReprogFecha?.addEventListener("change", cargarSlotsReprogramacion);
+document.getElementById("btn-cerrar-reprog")?.addEventListener("click", () => {
+    modalReprog.style.display = "none";
+});
+
+btnConfirmarReprog?.addEventListener("click", async () => {
+    if (!turnoAReprogramar || nuevaHoraSeleccionada === null) return;
+    btnConfirmarReprog.disabled = true;
+    btnConfirmarReprog.textContent = "Moviendo turno...";
+
+    try {
+        await estudio.reprogramarTurno(
+            turnoAReprogramar.id,
+            inputReprogFecha.value,
+            nuevaHoraSeleccionada,
+            turnoAReprogramar.duracionMinutos
+        );
+        modalReprog.style.display = "none";
+        alert("Turno reprogramado correctamente.");
+    } catch (err) {
+        alert(err.message);
+    } finally {
+        btnConfirmarReprog.textContent = "Confirmar cambio de horario";
+        btnConfirmarReprog.disabled = false;
+    }
+});
+
+// --- PESTAÑA BALANCE MENSUAL ---
+const inputBalanceMes = document.getElementById("balance-mes");
+
+async function cargarBalanceMensual() {
+    if (!inputBalanceMes) return;
+    const mesSeleccionado = inputBalanceMes.value;
+    if (!mesSeleccionado) return;
+
+    const turnosMes = await estudio.obtenerTurnosPorMes(mesSeleccionado);
+    const confirmados = turnosMes.filter(t => t.estado === "CONFIRMADO");
+
+    let totalFacturado = 0;
+    let totalSenias = 0;
+    const conteoServicios = {};
+
+    confirmados.forEach(t => {
+        const total = Number(t.precioTotal) || 0;
+        const senia = Number(t.seniaMonto) || 0;
+        totalFacturado += total;
+        totalSenias += senia;
+        conteoServicios[t.servicioNombre] = (conteoServicios[t.servicioNombre] || 0) + 1;
+    });
+
+    const saldoRestante = Math.max(0, totalFacturado - totalSenias);
+
+    document.getElementById("bal-cantidad").textContent = confirmados.length;
+    document.getElementById("bal-total").textContent = `$${totalFacturado.toLocaleString("es-AR")}`;
+    document.getElementById("bal-senias").textContent = `$${totalSenias.toLocaleString("es-AR")}`;
+    document.getElementById("bal-saldo").textContent = `$${saldoRestante.toLocaleString("es-AR")}`;
+
+    const ranking = Object.entries(conteoServicios).sort((a, b) => b[1] - a[1]);
+    document.getElementById("bal-top-servicio").textContent =
+        ranking.length > 0 ? `${ranking[0][0]} (${ranking[0][1]} turnos)` : "Sin turnos confirmados este mes";
+
+    const desgloseCont = document.getElementById("bal-desglose-servicios");
+    if (ranking.length === 0) {
+        desgloseCont.innerHTML = `<p class="hint">No hay datos para mostrar en este período.</p>`;
+    } else {
+        desgloseCont.innerHTML = ranking.map(([nombre, cant]) => `
+            <div class="admin-list-item">
+                <span>${nombre}</span>
+                <strong>${cant} ${cant === 1 ? "turno" : "turnos"}</strong>
+            </div>
+        `).join("");
+    }
+}
+
 // Inicializar todo el panel
 const hoy = new Date().toISOString().split("T")[0];
+
+if (inputBalanceMes) {
+    inputBalanceMes.value = hoy.slice(0, 7); // "YYYY-MM" actual
+    inputBalanceMes.addEventListener("change", cargarBalanceMensual);
+    document.querySelector('[data-tab="tab-balance"]')?.addEventListener("click", cargarBalanceMensual);
+}
+
 inputFechaAdmin.value = hoy;
 suscribirTurnosFecha(hoy);
 inputFechaAdmin.addEventListener("change", () => suscribirTurnosFecha(inputFechaAdmin.value));

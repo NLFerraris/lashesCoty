@@ -83,12 +83,19 @@ function renderizarPortada(config, servicios, productos, galeria) {
             { url: "https://images.unsplash.com/photo-1522337660859-02fbefca4702?auto=format&fit=crop&w=600&q=80", titulo: "Volumen Ruso" }
         ];
 
-        carousel.innerHTML = fotosMostrar.map(f => `
+        carousel.innerHTML = fotosMostrar.map(f => 
+            `
             <div class="gallery-slide">
                 <img src="${f.url}" alt="${f.titulo || 'Trabajo Lashes Coty'}" loading="lazy">
                 ${f.titulo ? `<div class="gallery-caption">${f.titulo}</div>` : ""}
             </div>
         `).join("");
+        
+        carousel.querySelectorAll("img").forEach((img, i) => {
+            const foto = fotosMostrar[i];
+            img.style.cursor = "zoom-in";
+            img.addEventListener("click", () => abrirLightbox(foto.url, foto.titulo || ""));
+        });
     }
 
     // 4. Productos a la venta (usa .product-brand, .product-title, .product-price, .btn-olive-sm)
@@ -103,8 +110,11 @@ function renderizarPortada(config, servicios, productos, galeria) {
             productosLista.forEach(prod => {
                 const card = document.createElement("div");
                 card.className = "product-card";
+                const esAConsultar = prod.consultarPrecio || !prod.precio;
+                const precioMostrar = esAConsultar ? "Consultar valor" : `$${Number(prod.precio).toLocaleString("es-AR")}`;
+                const btnTexto = esAConsultar ? "Consultar" : "Encargar";
                 const imgTag = prod.imagenUrl
-                    ? `<img src="${prod.imagenUrl}" alt="${prod.nombre}" onerror="this.style.display='none'">`
+                    ? `<img src="${prod.imagenUrl}" alt="${prod.nombre}" style="cursor:zoom-in;" onerror="this.style.display='none'">`
                     : "";
 
                 card.innerHTML = `
@@ -114,10 +124,16 @@ function renderizarPortada(config, servicios, productos, galeria) {
                         <div class="product-title">${prod.nombre}</div>
                     </div>
                     <div>
-                        <div class="product-price">$${Number(prod.precio).toLocaleString("es-AR")}</div>
-                        <button type="button" class="btn-olive-sm">Encargar</button>
+                        <div class="product-price">${precioMostrar}</div>
+                        <button type="button" class="btn-olive-sm">${btnTexto}</button>
                     </div>
                 `;
+
+                const imgProd = card.querySelector("img");
+                if (imgProd) {
+                    imgProd.addEventListener("click", () => abrirLightbox(prod.imagenUrl, prod.nombre));
+                }
+
                 card.querySelector("button").addEventListener("click", () => abrirModalProducto(prod));
                 gridProductos.appendChild(card);
             });
@@ -184,8 +200,11 @@ const productModal = document.getElementById("product-modal");
 
 function abrirModalProducto(prod) {
     productoSeleccionadoModal = prod;
+    const esAConsultar = prod.consultarPrecio || !prod.precio;
     document.getElementById("modal-prod-title").textContent = `${prod.marca} — ${prod.nombre}`;
-    document.getElementById("modal-prod-price").textContent = `$${Number(prod.precio).toLocaleString('es-AR')}`;
+    document.getElementById("modal-prod-price").textContent = esAConsultar
+        ? "Valor a consultar por WhatsApp"
+        : `$${Number(prod.precio).toLocaleString('es-AR')}`;
     productModal.style.display = "flex";
 }
 
@@ -195,10 +214,18 @@ document.getElementById("btn-close-modal").addEventListener("click", () => {
 
 document.getElementById("btn-send-product-wa").addEventListener("click", () => {
     const cliente = document.getElementById("modal-client-name").value.trim() || "una clienta";
-    const msg = `Hola Coty! Soy *${cliente}* y me gustaría encargar este producto para retirar en el estudio:\n\n` +
-        `🛍️ *Producto:* ${productoSeleccionadoModal.nombre} (${productoSeleccionadoModal.marca})\n` +
-        `💵 *Precio:* $${Number(productoSeleccionadoModal.precio).toLocaleString('es-AR')}\n\n` +
-        `¿Tenés stock disponible?`;
+    const esAConsultar = productoSeleccionadoModal.consultarPrecio || !productoSeleccionadoModal.precio;
+    const tipoLabel = productoSeleccionadoModal.tipo === "CURSO"
+        ? "Curso"
+        : (productoSeleccionadoModal.tipo === "GIFTCARD" ? "Gift Card" : "Producto");
+
+    const msg = esAConsultar
+        ? `Hola Coty! Soy *${cliente}* y quería consultar el valor y detalles de:\n\n` +
+          `✨ *${tipoLabel}:* ${productoSeleccionadoModal.nombre} (${productoSeleccionadoModal.marca})\n\n` + `¿Me podrías pasar más info?`
+        : `Hola Coty! Soy *${cliente}* y me gustaría encargar este producto para retirar en el estudio:\n\n` +
+          `🛍️ *${tipoLabel}:* ${productoSeleccionadoModal.nombre} (${productoSeleccionadoModal.marca})\n` + 
+          `💵 *Precio:* $${Number(productoSeleccionadoModal.precio).toLocaleString('es-AR')}\n\n` + `¿Tenés stock disponible?`;
+
     window.open(`https://wa.me/${configActual.whatsappNumero}?text=${encodeURIComponent(msg)}`, "_blank");
     productModal.style.display = "none";
 });
@@ -506,6 +533,24 @@ document.getElementById("btn-next-step").addEventListener("click", async () => {
             btn.disabled = false;
         }
     }
+});
+
+const lightboxModal = document.getElementById("lightbox-modal");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxCaption = document.getElementById("lightbox-caption");
+
+function abrirLightbox(url, texto = "") {
+    if (!url || !lightboxModal) return;
+    lightboxImg.src = url;
+    lightboxCaption.textContent = texto;
+    lightboxModal.style.display = "flex";
+}
+
+document.getElementById("btn-cerrar-lightbox")?.addEventListener("click", () => {
+    lightboxModal.style.display = "none";
+});
+lightboxModal?.addEventListener("click", (e) => {
+    if (e.target === lightboxModal) lightboxModal.style.display = "none";
 });
 
 cargarPortada();

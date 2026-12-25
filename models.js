@@ -46,11 +46,13 @@ export class EstudioService {
             recargoTransferencia: 2000,
             recargoHorarioExtra: 10000, // Después de las 18:00 hs
             recargoFeriado: 10000,      // Días feriados
+            bloqueosRecurrentes: [], // [{ id, nombre, dias: [1,3,5], inicio: 780, fin: 840 }]
             intervaloMinutos: 60,
             fechaMaximaReserva: "",
             descanso: { activo: false, inicio: 780, fin: 840 },
             horariosExtra: {},
             horariosQuitados: {},
+            horariosInicioExcluidos: [600, 900, 1020], // 10:00, 15:00, 17:00 por defecto
             horariosSemana: {
                 0: { abierto: false, apertura: 540, cierre: 1140 },
                 1: { abierto: false, apertura: 540, cierre: 1140 },
@@ -138,11 +140,11 @@ export class EstudioService {
         return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }
 
-    async guardarProducto(prodData, id = null) {
+    async guardarProducto(data, id = null) {
         if (id) {
-            await updateDoc(doc(db, "productos", id), prodData);
+            await updateDoc(doc(db, "productos", id), data);
         } else {
-            await addDoc(this.productosRef, { ...prodData, activo: true });
+            await addDoc(this.productosRef, data);
         }
     }
 
@@ -172,6 +174,25 @@ export class EstudioService {
     }
 
     // --- TURNOS Y DISPONIBILIDAD ---
+
+    escucharTurnosFuturos(fechaDesde, callback) {
+        const q = query(
+            this.turnosRef,
+            where("fecha", ">=", fechaDesde)
+        );
+        return onSnapshot(q, (snapshot) => {
+            const turnos = snapshot.docs.map(docSnap => {
+                const d = docSnap.data();
+                return new Turno(
+                    docSnap.id, d.clienteNombre, d.clienteTelefono, d.servicioNombre,
+                    d.tipoTarifa, d.precioTotal, d.seniaMonto, d.duracionMinutos,
+                    d.fecha, d.horaInicio, d.estado
+                );
+            });
+            callback(turnos);
+        });
+    }
+
     async obtenerTurnosPorFecha(fecha) {
         const q = query(this.turnosRef, where("fecha", "==", fecha));
         const snapshot = await getDocs(q);
@@ -209,7 +230,7 @@ async obtenerHorariosDisponibles(fecha, duracionMinutos) {
         }
 
         const [anio, mes, dia] = fecha.split("-").map(Number);
-        const diaSemana = new Date(anio, mes - 1, dia).getDay();
+        const diaSemana = new Date(anio, mes - 1, dia).getDay(); // 0=Dom, 1=Lun ... 6=Sáb
         const reglaDia = config.horariosSemana[diaSemana];
 
         const especiales = await this.obtenerFechasEspecialesPorFecha(fecha);
@@ -230,18 +251,27 @@ async obtenerHorariosDisponibles(fecha, duracionMinutos) {
         const slots = [];
         const paso = 60;
 
-        // 1. Horarios base de la semana (descartando quitados y franja de almuerzo/descanso)
-        const descanso = config.descanso;
+        // 1. Horarios base de la semana (descartando quitados, bloqueos recurrentes y excluidos)
+        const recurrentes = config.bloqueosRecurrentes || [];
+        const horasInicioExcluidas = config.horariosInicioExcluidos || [];
+
         if (reglaDia && reglaDia.abierto) {
             for (let inicio = reglaDia.apertura; inicio + duracionMinutos <= reglaDia.cierre; inicio += paso) {
                 if (quitados.includes(inicio)) continue;
 
                 const fin = inicio + duracionMinutos;
 
-                // Si el descanso está activo y el turno se superpone con el horario de almuerzo, saltar
-                if (descanso && descanso.activo && inicio < descanso.fin && fin > descanso.inicio) {
-                    continue;
-                }
+                // Bloqueos recurrentes múltiples por día de la semana (0=Dom ... 6=Sab)
+                const pisaRecurrente = recurrentes.some(b =>
+                    Array.isArray(b.dias) &&
+                    b.dias.map(Number).includes(diaSemana) &&
+                    inicio < Number(b.fin) &&
+                    fin > Number(b.inicio)
+                );
+                if (pisaRecurrente) continue;
+
+                // Horarios de inicio fijos excluidos (ej: 10:00, 15:00, 17:00)
+                if (horasInicioExcluidas.includes(inicio)) continue;
 
                 const pisaTurno = turnosDelDia.some(t => t.seSuperponeCon(inicio, fin));
                 if (!pisaTurno) {

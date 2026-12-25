@@ -28,73 +28,97 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 // 1. GESTIÓN DE TURNOS EN TIEMPO REAL
 // ==========================================
 const inputFechaAdmin = document.getElementById("admin-fecha");
+const selectFiltroEstado = document.getElementById("admin-filtro-estado");
 const listaTurnos = document.getElementById("lista-turnos");
 const contadorTurnos = document.getElementById("contador-turnos");
 let desuscribirTurnos = null;
+let todosLosTurnosFuturos = [];
 
-function suscribirTurnosFecha(fecha) {
-    if (desuscribirTurnos) desuscribirTurnos();
-    desuscribirTurnos = estudio.escucharTurnosPorFecha(fecha, (turnos) => {
-        const ordenados = turnos.sort((a, b) => a.horaInicio - b.horaInicio);
-        contadorTurnos.textContent = `${ordenados.length} ${ordenados.length === 1 ? 'turno' : 'turnos'}`;
-        listaTurnos.innerHTML = "";
+function obtenerHoyLocalISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
-        if (ordenados.length === 0) {
-            listaTurnos.innerHTML = `<p class="hint">No hay turnos agendados para esta fecha.</p>`;
-            return;
+function renderizarTurnosFiltrados() {
+    const estadoSel = selectFiltroEstado?.value || "TODOS";
+    const fechaSel = inputFechaAdmin?.value || "";
+
+    const filtrados = todosLosTurnosFuturos
+        .filter(t => {
+            if (estadoSel !== "TODOS" && t.estado !== estadoSel) return false;
+            if (fechaSel && t.fecha !== fechaSel) return false;
+            return true;
+        })
+        .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio - b.horaInicio);
+
+    contadorTurnos.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'turno' : 'turnos'}`;
+    listaTurnos.innerHTML = "";
+
+    if (filtrados.length === 0) {
+        listaTurnos.innerHTML = `<p class="hint">No hay turnos que coincidan con el filtro.</p>`;
+        return;
+    }
+
+    filtrados.forEach(t => {
+        const item = document.createElement("div");
+        item.className = "appointment-item";
+        const fechaTxt = t.fecha.split("-").reverse().join("/");
+        const inicioTxt = EstudioService.formatearHora(t.horaInicio);
+        const finTxt = EstudioService.formatearHora(t.horaFin);
+        const esConfirmado = t.estado === "CONFIRMADO";
+        const etiquetaTipo = t.tipoTarifa === "SERVIS" ? " (Servis)" : (t.tipoTarifa === "COLOCACION" ? " (1ra vez)" : "");
+
+        item.innerHTML = `
+            <div class="appointment-info">
+                <strong>${fechaTxt} · ${inicioTxt} - ${finTxt} | ${t.clienteNombre}</strong>
+                <span>${t.servicioNombre}${etiquetaTipo} • $${Number(t.precioTotal).toLocaleString('es-AR')}</span>
+                <span>Tel: ${t.clienteTelefono}</span>
+                <span class="status-pill ${esConfirmado ? 'status-confirmed' : 'status-pending'}">
+                    ${esConfirmado ? 'Seña Confirmada ($' + Number(t.seniaMonto).toLocaleString('es-AR') + ')' : 'Pendiente de Seña'}
+                </span>
+            </div>
+            <div class="item-actions">
+                ${!esConfirmado ? `<button type="button" class="btn-confirm-deposit">Aprobar Seña</button>` : ''}
+                ${esConfirmado ? `<button type="button" class="btn-olive btn-remind" style="font-size:0.78rem; padding:0.35rem 0.6rem;">📲 Recordar</button>` : ''}
+                <button type="button" class="btn-sm btn-reprog" style="font-size:0.78rem; padding:0.35rem 0.6rem;">🕒 Mover</button>
+                <button type="button" class="btn-cancel">Cancelar</button>
+            </div>
+        `;
+
+        if (!esConfirmado) {
+            item.querySelector(".btn-confirm-deposit").addEventListener("click", async () => {
+                await estudio.confirmarSenia(t.id);
+            });
         }
-
-        ordenados.forEach(t => {
-            const item = document.createElement("div");
-            item.className = "appointment-item";
-            const inicioTxt = EstudioService.formatearHora(t.horaInicio);
-            const finTxt = EstudioService.formatearHora(t.horaFin);
-            const esConfirmado = t.estado === "CONFIRMADO";
-            const etiquetaTipo = t.tipoTarifa === "SERVIS" ? " (Servis)" : (t.tipoTarifa === "COLOCACION" ? " (1ra vez)" : "");
-
-            item.innerHTML = `
-                <div class="appointment-info">
-                    <strong>${inicioTxt} - ${finTxt} | ${t.clienteNombre}</strong>
-                    <span>${t.servicioNombre}${etiquetaTipo} • $${Number(t.precioTotal).toLocaleString('es-AR')}</span>
-                    <span>Tel: ${t.clienteTelefono}</span>
-                    <span class="status-pill ${esConfirmado ? 'status-confirmed' : 'status-pending'}">
-                        ${esConfirmado ? 'Seña Confirmada ($' + Number(t.seniaMonto).toLocaleString('es-AR') + ')' : 'Pendiente de Seña'}
-                    </span>
-                </div>
-                <div class="item-actions">
-                    ${!esConfirmado ? `<button type="button" class="btn-confirm-deposit">Aprobar Seña</button>` : ''}
-                    ${esConfirmado ? `<button type="button" class="btn-olive btn-remind" style="font-size:0.78rem; padding:0.35rem 0.6rem;">📲 Recordar</button>` : ''}
-                    <button type="button" class="btn-sm btn-reprog" style="font-size:0.78rem; padding:0.35rem 0.6rem;">🕒 Mover</button>
-                    <button type="button" class="btn-cancel">Cancelar</button>
-                </div>
-            `;
-
-            if (!esConfirmado) {
-                item.querySelector(".btn-confirm-deposit").addEventListener("click", async () => {
-                    await estudio.confirmarSenia(t.id);
-                });
+        if (esConfirmado) {
+            item.querySelector(".btn-remind").addEventListener("click", () => enviarRecordatorioWhatsApp(t));
+        }
+        item.querySelector(".btn-reprog").addEventListener("click", () => abrirModalReprogramar(t));
+        item.querySelector(".btn-cancel").addEventListener("click", async () => {
+            if (confirm(`¿Cancelar el turno de ${t.clienteNombre}? El horario quedará libre nuevamente.`)) {
+                await estudio.eliminarTurno(t.id);
             }
-
-            if (esConfirmado) {
-                item.querySelector(".btn-remind").addEventListener("click", () => {
-                    enviarRecordatorioWhatsApp(t);
-                });
-            }
-
-            item.querySelector(".btn-reprog").addEventListener("click", () => {
-                abrirModalReprogramar(t);
-            });
-
-            item.querySelector(".btn-cancel").addEventListener("click", async () => {
-                if (confirm(`¿Cancelar el turno de ${t.clienteNombre}? El horario quedará libre nuevamente.`)) {
-                    await estudio.eliminarTurno(t.id);
-                }
-            });
-
-            listaTurnos.appendChild(item);
         });
+
+        listaTurnos.appendChild(item);
     });
 }
+
+function suscribirTurnosFecha() {
+    if (desuscribirTurnos) desuscribirTurnos();
+    const hoyISO = obtenerHoyLocalISO();
+    desuscribirTurnos = estudio.escucharTurnosFuturos(hoyISO, (turnos) => {
+        todosLosTurnosFuturos = turnos;
+        renderizarTurnosFiltrados();
+    });
+}
+
+selectFiltroEstado?.addEventListener("change", renderizarTurnosFiltrados);
+inputFechaAdmin?.addEventListener("change", renderizarTurnosFiltrados);
+document.getElementById("btn-limpiar-filtro-fecha")?.addEventListener("click", () => {
+    inputFechaAdmin.value = "";
+    renderizarTurnosFiltrados();
+});
 
 // ==========================================
 // 2. GESTIÓN DE SERVICIOS Y PRECIOS
@@ -203,47 +227,95 @@ function comprimirImagenABase64(file, maxAncho = 600, calidad = 0.8) {
 // ==========================================
 const formProducto = document.getElementById("form-producto");
 const listaProductosAdmin = document.getElementById("lista-productos-admin");
+const btnCancelarEdicionProd = document.getElementById("btn-cancelar-edicion-prod");
+const checkConsultarWp = document.getElementById("prod-consultar-wp");
+const inputProdPrecio = document.getElementById("prod-precio");
+
+checkConsultarWp?.addEventListener("change", () => {
+    inputProdPrecio.disabled = checkConsultarWp.checked;
+    if (checkConsultarWp.checked) inputProdPrecio.value = "";
+});
 
 async function cargarProductosAdmin() {
     const productos = await estudio.obtenerProductos();
-    listaProductosAdmin.innerHTML = productos.length === 0 ? `<p class="hint">Todavía no cargaste productos.</p>` : "";
+    listaProductosAdmin.innerHTML = productos.length === 0 ? `<p class="hint">Todavía no cargaste items.</p>` : "";
 
     productos.forEach(p => {
         const div = document.createElement("div");
         div.className = "admin-list-item";
+        const precioTxt = p.consultarPrecio || !p.precio
+            ? "Consultar por WhatsApp"
+            : `$${Number(p.precio).toLocaleString('es-AR')}`;
+        const tipoBadge = p.tipo === "CURSO" ? "🎓 Curso" : (p.tipo === "GIFTCARD" ? "🎁 Gift Card" : "🛍️ Producto");
+
         div.innerHTML = `
             <div>
-                <small style="color:var(--muted);">${p.marca}</small><br>
-                <strong>${p.nombre}</strong> — $${Number(p.precio).toLocaleString('es-AR')}
+                <small style="color:var(--muted);">${tipoBadge} · ${p.marca}</small><br>
+                <strong>${p.nombre}</strong> — ${precioTxt}
             </div>
-            <button class="btn-cancel">Eliminar</button>
+            <div style="display:flex; gap:0.3rem;">
+                <button type="button" class="btn-sm btn-edit-prod">Editar</button>
+                <button type="button" class="btn-cancel btn-del-prod">Eliminar</button>
+            </div>
         `;
-        div.querySelector("button").addEventListener("click", async () => {
-            await estudio.eliminarProducto(p.id);
-            await cargarProductosAdmin();
+
+        div.querySelector(".btn-edit-prod").addEventListener("click", () => {
+            document.getElementById("prod-id").value = p.id;
+            document.getElementById("prod-tipo").value = p.tipo || "PRODUCTO";
+            document.getElementById("prod-marca").value = p.marca || "";
+            document.getElementById("prod-nombre").value = p.nombre || "";
+            document.getElementById("prod-imagen-actual").value = p.imagenUrl || "";
+            const sinPrecio = Boolean(p.consultarPrecio || !p.precio);
+            checkConsultarWp.checked = sinPrecio;
+            inputProdPrecio.disabled = sinPrecio;
+            inputProdPrecio.value = sinPrecio ? "" : p.precio;
+            document.getElementById("form-producto-titulo").textContent = "Editando: " + p.nombre;
+            btnCancelarEdicionProd.style.display = "block";
+            formProducto.scrollIntoView({ behavior: "smooth" });
+        });
+
+        div.querySelector(".btn-del-prod").addEventListener("click", async () => {
+            if (confirm(`¿Eliminar "${p.nombre}"?`)) {
+                await estudio.eliminarProducto(p.id);
+                await cargarProductosAdmin();
+            }
         });
         listaProductosAdmin.appendChild(div);
     });
 }
 
+btnCancelarEdicionProd?.addEventListener("click", () => {
+    formProducto.reset();
+    document.getElementById("prod-id").value = "";
+    document.getElementById("prod-imagen-actual").value = "";
+    inputProdPrecio.disabled = false;
+    document.getElementById("form-producto-titulo").textContent = "Agregar / Editar Producto, Curso o Gift Card";
+    btnCancelarEdicionProd.style.display = "none";
+});
+
 formProducto.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const id = document.getElementById("prod-id").value || null;
     const fileInput = document.getElementById("prod-imagen-file");
-    let imagenBase64 = "";
+    let imagenUrl = document.getElementById("prod-imagen-actual").value || "";
 
     if (fileInput.files && fileInput.files[0]) {
-        imagenBase64 = await comprimirImagenABase64(fileInput.files[0], 500, 0.8);
+        imagenUrl = await comprimirImagenABase64(fileInput.files[0], 500, 0.8);
     }
 
+    const consultarPrecio = checkConsultarWp.checked;
     await estudio.guardarProducto({
+        tipo: document.getElementById("prod-tipo").value,
         marca: document.getElementById("prod-marca").value.trim(),
         nombre: document.getElementById("prod-nombre").value.trim(),
-        precio: parseInt(document.getElementById("prod-precio").value),
-        imagenUrl: imagenBase64
-    });
-    formProducto.reset();
+        consultarPrecio,
+        precio: consultarPrecio ? null : parseInt(inputProdPrecio.value) || 0,
+        imagenUrl
+    }, id);
+
+    btnCancelarEdicionProd.click();
     await cargarProductosAdmin();
-    alert("Producto publicado.");
+    alert("Guardado correctamente.");
 });
 
 // ==========================================
@@ -316,11 +388,6 @@ async function cargarConfiguracionYBloqueos() {
     document.getElementById("cfg-whatsapp").value = cfg.whatsappNumero;
     document.getElementById("cfg-fecha-maxima").value = cfg.fechaMaximaReserva || "";
 
-    const descanso = cfg.descanso || { activo: false, inicio: 780, fin: 840 };
-    document.getElementById("cfg-descanso-activo").checked = Boolean(descanso.activo);
-    document.getElementById("cfg-descanso-inicio").value = minutosATimeInput(descanso.inicio);
-    document.getElementById("cfg-descanso-fin").value = minutosATimeInput(descanso.fin);
-
     horariosContainer.innerHTML = "";
     for (let d = 0; d < 7; d++) {
         const regla = cfg.horariosSemana[d];
@@ -356,13 +423,11 @@ async function guardarConfiguracionCompleta() {
         aliasBancario: document.getElementById("cfg-alias").value.trim(),
         whatsappNumero: document.getElementById("cfg-whatsapp").value.trim(),
         fechaMaximaReserva: document.getElementById("cfg-fecha-maxima").value || "",
-        descanso: {
-            activo: document.getElementById("cfg-descanso-activo").checked,
-            inicio: timeInputAMinutos(document.getElementById("cfg-descanso-inicio").value),
-            fin: timeInputAMinutos(document.getElementById("cfg-descanso-fin").value)
-        },
-        horariosSemana
+        descanso: { activo: false, inicio: 780, fin: 840 }, // Lo dejamos desactivado para que no interfiera
+        horariosSemana,
+        horariosInicioExcluidos
     });
+
     alert("Cambios guardados correctamente.");
 }
 
@@ -372,11 +437,76 @@ document.getElementById("form-config").addEventListener("submit", async (e) => {
 });
 
 document.getElementById("btn-guardar-horarios")?.addEventListener("click", async () => {
+    const rawExcluidas = document.getElementById("cfg-horas-excluidas")?.value || "";
+    const horariosInicioExcluidos = rawExcluidas
+    .split(",")
+    .map(s => s.trim())
+    .filter(s => /^\d{1,2}:\d{2}$/.test(s))
+    .map(timeInputAMinutos);
     await guardarConfiguracionCompleta();
 });
 
 // --- AJUSTE PUNTUAL DE HORARIOS (EXTRA / QUITADOS) ---
+const DIAS_CORTOS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+function renderizarBloqueosRecurrentes(cfg) {
+    const contenedor = document.getElementById("lista-bloqueos-recurrentes");
+    if (!contenedor) return;
+
+    const lista = cfg.bloqueosRecurrentes || [];
+    if (lista.length === 0) {
+        contenedor.innerHTML = `<p class="hint">No hay bloqueos recurrentes cargados.</p>`;
+        return;
+    }
+
+    contenedor.innerHTML = "";
+    lista.forEach((b, idx) => {
+        const diasTxt = (b.dias || []).map(d => DIAS_CORTOS[d]).join(", ");
+        const div = document.createElement("div");
+        div.className = "admin-list-item";
+        div.innerHTML = `
+            <div>
+                <strong>${b.nombre || "Bloqueo"}</strong> · ${minutosATimeInput(b.inicio)} a ${minutosATimeInput(b.fin)} hs<br>
+                <small style="color:var(--muted);">${diasTxt}</small>
+            </div>
+            <button type="button" class="btn-cancel">Quitar</button>
+        `;
+        div.querySelector("button").addEventListener("click", async () => {
+            const actual = await estudio.obtenerConfiguracion();
+            const nuevaLista = (actual.bloqueosRecurrentes || []).filter((_, i) => i !== idx);
+            await estudio.guardarConfiguracion({ bloqueosRecurrentes: nuevaLista });
+            renderizarBloqueosRecurrentes({ ...actual, bloqueosRecurrentes: nuevaLista });
+        });
+        contenedor.appendChild(div);
+    });
+}
+
+document.getElementById("form-bloqueo-recurrente")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const dias = [...document.querySelectorAll(".rec-dia:checked")].map(cb => Number(cb.value));
+    if (dias.length === 0) return alert("Seleccioná al menos un día.");
+
+    const inicio = timeInputAMinutos(document.getElementById("rec-inicio").value);
+    const fin = timeInputAMinutos(document.getElementById("rec-fin").value);
+    if (fin <= inicio) return alert("La hora 'Hasta' debe ser mayor que 'Desde'.");
+
+    const cfg = await estudio.obtenerConfiguracion();
+    const nuevo = {
+        id: Date.now().toString(),
+        nombre: document.getElementById("rec-nombre").value.trim() || "Bloqueo fijo",
+        dias,
+        inicio,
+        fin
+    };
+    const bloqueosRecurrentes = [...(cfg.bloqueosRecurrentes || []), nuevo];
+    await estudio.guardarConfiguracion({ bloqueosRecurrentes });
+    e.target.reset();
+    renderizarBloqueosRecurrentes({ ...cfg, bloqueosRecurrentes });
+});
+
 function renderizarAjustesHorarios(cfg) {
+
+    renderizarBloqueosRecurrentes(cfg);
     const contenedor = document.getElementById("lista-ajustes-horarios");
     if (!contenedor) return;
 
@@ -414,8 +544,13 @@ function renderizarAjustesHorarios(cfg) {
         div.querySelector("button").addEventListener("click", async () => {
             await eliminarAjusteHorario(item.tipo, item.fecha, item.min);
         });
-        contenedor.appendChild(div);
+        contenedor.appendChild(div);    
     });
+
+    const inputExcluidas = document.getElementById("cfg-horas-excluidas");
+        if (inputExcluidas) {
+            inputExcluidas.value = (cfg.horariosInicioExcluidos || []).map(minutosATimeInput).join(", ");
+}
 }
 
 async function guardarAjusteHorario(tipo) {
@@ -694,8 +829,8 @@ if (inputBalanceMes) {
     document.querySelector('[data-tab="tab-balance"]')?.addEventListener("click", cargarBalanceMensual);
 }
 
-inputFechaAdmin.value = hoy;
-suscribirTurnosFecha(hoy);
+inputFechaAdmin.value = "";
+suscribirTurnosFecha();
 inputFechaAdmin.addEventListener("change", () => suscribirTurnosFecha(inputFechaAdmin.value));
 
 cargarServiciosAdmin();

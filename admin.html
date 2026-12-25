@@ -120,12 +120,24 @@
 
         <!-- PESTAÑA 1: TURNOS DEL DÍA -->
         <section id="tab-turnos" class="tab-panel active card">
-            <div class="form-group">
-                <label for="admin-fecha">Seleccionar fecha:</label>
-                <input type="date" id="admin-fecha">
+            <div class="grid-2" style="margin-bottom:0.6rem;">
+                <div class="form-group" style="margin:0;">
+                    <label for="admin-filtro-estado">Estado:</label>
+                    <select id="admin-filtro-estado">
+                        <option value="TODOS">Todos</option>
+                        <option value="CONFIRMADO">Confirmados</option>
+                        <option value="PENDIENTE">Pendientes</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label for="admin-fecha">Filtrar fecha (opcional):</label>
+                    <input type="date" id="admin-fecha">
+                </div>
             </div>
+            <button type="button" id="btn-limpiar-filtro-fecha" class="btn-sm" style="margin-bottom:0.8rem;">Ver todas las fechas futuras</button>
+
             <div class="panel-header">
-                <h2>Turnos del Día</h2>
+                <h2>Agenda de Turnos</h2>
                 <span id="contador-turnos" class="badge">0 turnos</span>
             </div>
             <div id="lista-turnos" class="appointments-list">
@@ -181,31 +193,45 @@
 
         <!-- PESTAÑA 3: PRODUCTOS A LA VENTA -->
         <section id="tab-productos" class="tab-panel card">
-            <h2>Agregar Producto</h2>
+            <h2 id="form-producto-titulo">Agregar / Editar Producto, Curso o Gift Card</h2>
             <form id="form-producto">
+                <input type="hidden" id="prod-id">
+                <input type="hidden" id="prod-imagen-actual">
                 <div class="grid-2">
                     <div class="form-group">
-                        <label>Marca:</label>
-                        <input type="text" id="prod-marca" placeholder="Ej: Lash Care" required>
+                        <label>Tipo:</label>
+                        <select id="prod-tipo">
+                            <option value="PRODUCTO">🛍️ Producto</option>
+                            <option value="CURSO">🎓 Curso</option>
+                            <option value="GIFTCARD">🎁 Gift Card</option>
+                        </select>
                     </div>
                     <div class="form-group">
-                        <label>Precio ($):</label>
-                        <input type="number" id="prod-precio" placeholder="8500" required>
+                        <label>Marca / Etiqueta:</label>
+                        <input type="text" id="prod-marca" placeholder="Ej: Lashes Coty" required>
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Nombre del producto:</label>
-                    <input type="text" id="prod-nombre" placeholder="Ej: Espuma Limpiadora Lash Shampoo" required>
+                    <label>Nombre:</label>
+                    <input type="text" id="prod-nombre" placeholder="Ej: Curso Inicial / Gift Card Personalizada" required>
                 </div>
                 <div class="form-group">
-                    <label for="prod-imagen-file">Foto del producto (opcional):</label>
+                    <label style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.4rem;">
+                        <input type="checkbox" id="prod-consultar-wp">
+                        <span>Precio a consultar por WhatsApp (sin monto fijo)</span>
+                    </label>
+                    <input type="number" id="prod-precio" placeholder="Ej: 8500">
+                </div>
+                <div class="form-group">
+                    <label for="prod-imagen-file">Foto (opcional):</label>
                     <input type="file" id="prod-imagen-file" accept="image/*" style="font-size:0.85rem;">
                 </div>
-                <button type="submit" class="btn-dark">Agregar Producto</button>
+                <button type="submit" class="btn-dark">Guardar</button>
+                <button type="button" id="btn-cancelar-edicion-prod" class="btn-sm" style="display:none; width:100%; margin-top:0.4rem;">Cancelar edición</button>
             </form>
 
             <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
-            <h2>Productos Publicados</h2>
+            <h2>Publicados</h2>
             <div id="lista-productos-admin"></div>
         </section>
 
@@ -216,30 +242,50 @@
 
             <div id="horarios-semana-container"></div>
 
-            <div class="card-cream" style="margin: 1rem 0; background: var(--bg-cream);">
-                <label style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.6rem;">
-                    <input type="checkbox" id="cfg-descanso-activo">
-                    <span>Bloquear horario fijo de almuerzo / descanso</span>
-                </label>
-                <div class="grid-2">
-                    <div>
-                        <small class="hint">Desde:</small>
-                        <input type="time" id="cfg-descanso-inicio" value="13:00">
-                    </div>
-                    <div>
-                        <small class="hint">Hasta:</small>
-                        <input type="time" id="cfg-descanso-fin" value="14:00">
-                    </div>
-                </div>
-            </div>
-
             <div class="form-group" style="margin-top:1rem;">
                 <label for="cfg-fecha-maxima">Permitir reservas hasta el día (opcional):</label>
                 <input type="date" id="cfg-fecha-maxima">
                 <small class="hint">Dejalo vacío para no poner límite. Ej: si elegís 31/12/2026, enero queda bloqueado.</small>
             </div>
 
+            <div class="form-group" style="margin-top: 1rem;">
+                <label for="cfg-horas-excluidas">Horarios de inicio ocultos (separados por coma):</label>
+                <input type="text" id="cfg-horas-excluidas" placeholder="Ej: 10:00, 15:00, 17:00">
+                <small class="hint">Si querés volver a habilitar alguno, borralo de acá y guardá.</small>
+            </div>
+
             <button type="button" id="btn-guardar-horarios" class="btn-dark">Guardar Horarios y Agenda</button>
+
+            <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
+            <h2>Bloqueos Fijos por Día y Franja</h2>
+            <p class="hint" style="margin-bottom:0.6rem;">Creá todos los intervalos que necesites (ej: almuerzo, facultad, cursos) y elegí qué días aplican.</p>
+            <form id="form-bloqueo-recurrente">
+                <div class="form-group">
+                    <label for="rec-nombre">Nombre (opcional):</label>
+                    <input type="text" id="rec-nombre" placeholder="Ej: Almuerzo / Facultad">
+                </div>
+                <div class="grid-2" style="margin-bottom:0.6rem;">
+                    <div>
+                        <small class="hint">Desde:</small>
+                        <input type="time" id="rec-inicio" value="13:00" required>
+                    </div>
+                    <div>
+                        <small class="hint">Hasta:</small>
+                        <input type="time" id="rec-fin" value="14:00" required>
+                    </div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.8rem; font-size:0.85rem;">
+                    <label><input type="checkbox" class="rec-dia" value="1"> Lun</label>
+                    <label><input type="checkbox" class="rec-dia" value="2"> Mar</label>
+                    <label><input type="checkbox" class="rec-dia" value="3"> Mié</label>
+                    <label><input type="checkbox" class="rec-dia" value="4"> Jue</label>
+                    <label><input type="checkbox" class="rec-dia" value="5"> Vie</label>
+                    <label><input type="checkbox" class="rec-dia" value="6"> Sáb</label>
+                    <label><input type="checkbox" class="rec-dia" value="0"> Dom</label>
+                </div>
+                <button type="submit" class="btn-dark">+ Agregar Bloqueo Recurrente</button>
+            </form>
+            <div id="lista-bloqueos-recurrentes" style="margin-top:0.8rem;"></div>
 
             <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
             <h2>Agregar o Quitar Horarios Puntuales</h2>

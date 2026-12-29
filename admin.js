@@ -45,7 +45,9 @@ function renderizarTurnosFiltrados() {
 
     const filtrados = todosLosTurnosFuturos
         .filter(t => {
-            if (estadoSel !== "TODOS" && t.estado !== estadoSel) return false;
+            const estadoTurno = (t.estado || "").toUpperCase();
+            if (estadoSel === "CONFIRMADO" && estadoTurno !== "CONFIRMADO") return false;
+            if (estadoSel === "PENDIENTE" && estadoTurno === "CONFIRMADO") return false;
             if (fechaSel && t.fecha !== fechaSel) return false;
             return true;
         })

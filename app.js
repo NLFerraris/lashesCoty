@@ -526,7 +526,7 @@ document.getElementById("btn-next-step").addEventListener("click", async () => {
 
             const textoFinal = prepararTextoWhatsApp(mensaje);
             const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(textoFinal)}`;
-            window.open(urlWp, "_blank");
+            window.location.href = urlWp;
         } catch (err) {
             alert(err.message);
             irAPaso(2);

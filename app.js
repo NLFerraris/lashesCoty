@@ -226,7 +226,8 @@ document.getElementById("btn-send-product-wa").addEventListener("click", () => {
           `🛍️ *${tipoLabel}:* ${productoSeleccionadoModal.nombre} (${productoSeleccionadoModal.marca})\n` + 
           `💵 *Precio:* $${Number(productoSeleccionadoModal.precio).toLocaleString('es-AR')}\n\n` + `¿Tenés stock disponible?`;
 
-    const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(msg)}`;
+    const textoFinal = prepararTextoWhatsApp(msg);
+    const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(textoFinal)}`;
     window.open(urlWp, "_blank");
 });
 
@@ -523,7 +524,8 @@ document.getElementById("btn-next-step").addEventListener("click", async () => {
                 (notas ? `📝 *Nota:* ${notas}\n` : "") +
                 `\nTe adjunto el comprobante de la seña para confirmar el turno 👇`;
 
-            const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(mensaje)}`;
+            const textoFinal = prepararTextoWhatsApp(mensaje);
+            const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(textoFinal)}`;
             window.open(urlWp, "_blank");
         } catch (err) {
             alert(err.message);
@@ -552,5 +554,14 @@ document.getElementById("btn-cerrar-lightbox")?.addEventListener("click", () => 
 lightboxModal?.addEventListener("click", (e) => {
     if (e.target === lightboxModal) lightboxModal.style.display = "none";
 });
+
+function prepararTextoWhatsApp(texto) {
+    const esInstagram = /Instagram/i.test(navigator.userAgent || "");
+    if (!esInstagram) return texto;
+
+    return texto
+        .replace(/✨|📅|⏰|👤|⚠️|💰|💸|📝|🛍️|💵/g, "•")
+        .replace(/👇/g, "");
+}
 
 cargarPortada();

@@ -226,8 +226,8 @@ document.getElementById("btn-send-product-wa").addEventListener("click", () => {
           `🛍️ *${tipoLabel}:* ${productoSeleccionadoModal.nombre} (${productoSeleccionadoModal.marca})\n` + 
           `💵 *Precio:* $${Number(productoSeleccionadoModal.precio).toLocaleString('es-AR')}\n\n` + `¿Tenés stock disponible?`;
 
-    window.open(`https://wa.me/${configActual.whatsappNumero}?text=${encodeURIComponent(msg)}`, "_blank");
-    productModal.style.display = "none";
+    const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(msg)}`;
+    window.open(urlWp, "_blank");
 });
 
 // ==========================================
@@ -523,8 +523,8 @@ document.getElementById("btn-next-step").addEventListener("click", async () => {
                 (notas ? `📝 *Nota:* ${notas}\n` : "") +
                 `\nTe adjunto el comprobante de la seña para confirmar el turno 👇`;
 
-            window.open(`https://wa.me/${configActual.whatsappNumero}?text=${encodeURIComponent(mensaje)}`, "_blank");
-            window.location.reload();
+            const urlWp = `https://api.whatsapp.com/send?phone=${configActual.whatsappNumero}&text=${encodeURIComponent(mensaje)}`;
+            window.open(urlWp, "_blank");
         } catch (err) {
             alert(err.message);
             irAPaso(2);
